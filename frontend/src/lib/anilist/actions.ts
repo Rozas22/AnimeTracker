@@ -479,6 +479,39 @@ export async function completeSeasonsAction(
   return { saved, failed };
 }
 
+/**
+ * Añade temporadas a "Planeo ver" desde la saga (p. ej. las ya anunciadas).
+ * No da puntos y no toca las que ya estén en tu lista.
+ */
+export async function planSeasonsAction(mediaIds: number[]): Promise<{ saved: number[]; failed: number[] }> {
+  const verifiedId = await getVerifiedAniListId();
+  const accessToken = cookies().get('kurama_anilist_token')?.value ?? null;
+  const ids = Array.from(new Set((Array.isArray(mediaIds) ? mediaIds : []).map((id) => Math.trunc(Number(id))).filter((id) => id > 0))).slice(0, 40);
+  if (!verifiedId || !ids.length) return { saved: [], failed: ids };
+
+  const collection = await getUserAnimeCollectionAction({ userId: verifiedId });
+  const already = new Set((collection.data ?? []).map((row) => row.mediaId));
+  const mutation = `
+    mutation ($mediaId: Int!) {
+      SaveMediaListEntry(mediaId: $mediaId, status: PLANNING) { id }
+    }
+  `;
+  const saved: number[] = [];
+  const failed: number[] = [];
+  for (const mediaId of ids) {
+    if (already.has(mediaId)) continue;
+    if (accessToken) {
+      const res = await executeAniListGraphQL(mutation, { mediaId }, { revalidateSeconds: 0, accessToken });
+      if (res.error && !res.data) {
+        failed.push(mediaId);
+        continue;
+      }
+    }
+    saved.push(mediaId);
+  }
+  return { saved, failed };
+}
+
 // ─── 4. SINCRONIZACIÓN FORZADA ANILIST ↔ SUPABASE (AJUSTES) ─────────────────
 
 export interface SyncAccountResult {

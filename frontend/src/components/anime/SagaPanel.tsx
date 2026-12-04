@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { Check, ChevronRight, Layers, Loader2 } from 'lucide-react';
+import { BookmarkPlus, Check, ChevronRight, Layers, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { FranchiseEntry } from '@/lib/anilist/franchise';
 import type { MediaListStatus } from '@/types/anilist';
@@ -11,7 +11,7 @@ const fmt = (n: number): string => (Number.isInteger(n) ? String(n) : n.toFixed(
 const LIST_LABEL: Record<MediaListStatus, string> = {
   COMPLETED: 'Vista',
   CURRENT: 'Viendo',
-  PLANNING: 'Pendiente',
+  PLANNING: 'Planeo ver',
   PAUSED: 'En pausa',
   DROPPED: 'Abandonada',
   REPEATING: 'Repitiendo',
@@ -28,19 +28,24 @@ function shortTitle(title: string, base: string): string {
 export const canComplete = (e: FranchiseEntry): boolean =>
   (e.releaseStatus === 'FINISHED' || e.releaseStatus === 'CANCELLED') && e.myStatus !== 'COMPLETED';
 
+/** Se puede apuntar a "Planeo ver" si aún no está en tu lista y no ha terminado de emitirse. */
+export const canPlan = (e: FranchiseEntry): boolean =>
+  !e.myStatus && e.releaseStatus !== 'FINISHED' && e.releaseStatus !== 'CANCELLED';
+
 export interface SagaPanelProps {
   entries: FranchiseEntry[] | null;
   currentId: number;
   busyIds: ReadonlySet<number>;
   onOpen: (mediaId: number) => void;
   onComplete: (entries: FranchiseEntry[]) => Promise<void>;
+  onPlan: (entries: FranchiseEntry[]) => Promise<void>;
 }
 
 /**
  * Temporadas y películas de la saga en orden de emisión: abrir cualquiera sin
  * salir de la tarjeta, marcarlas como vistas y ver tu nota frente a la de AniList.
  */
-export function SagaPanel({ entries, currentId, busyIds, onOpen, onComplete }: SagaPanelProps): React.JSX.Element | null {
+export function SagaPanel({ entries, currentId, busyIds, onOpen, onComplete, onPlan }: SagaPanelProps): React.JSX.Element | null {
   const [confirmAll, setConfirmAll] = useState(false);
   const pending = useMemo(() => (entries ?? []).filter(canComplete), [entries]);
 
@@ -172,6 +177,18 @@ export function SagaPanel({ entries, currentId, busyIds, onOpen, onComplete }: S
                     >
                       {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : <Check className="h-3.5 w-3.5" aria-hidden="true" />}
                       Vista
+                    </button>
+                  )}
+                  {canPlan(e) && (
+                    <button
+                      type="button"
+                      disabled={busy || anyBusy}
+                      onClick={() => void onPlan([e])}
+                      className="inline-flex h-8 items-center gap-1 rounded-lg bg-kurama/15 px-2.5 text-[11px] font-bold text-kurama transition-colors hover:bg-kurama/25 disabled:opacity-50"
+                      aria-label={`Añadir ${name} a Planeo ver`}
+                    >
+                      {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : <BookmarkPlus className="h-3.5 w-3.5" aria-hidden="true" />}
+                      Planeo ver
                     </button>
                   )}
                   {!isCurrent && (

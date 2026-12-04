@@ -38,7 +38,15 @@ interface RelationNode {
   id: number;
   type: string | null;
   format: string | null;
+  status?: string | null;
 }
+
+/** Las temporadas anunciadas a veces aún no tienen formato en AniList: se aceptan igual. */
+const announced = (n: { format: string | null; status?: string | null }): boolean => !n.format && n.status === 'NOT_YET_RELEASED';
+const isSeason = (n: { format: string | null; status?: string | null }): boolean =>
+  (!!n.format && SEASON_FORMATS.has(n.format)) || announced(n);
+const isBridge = (n: { format: string | null; status?: string | null }): boolean =>
+  (!!n.format && BRIDGE_FORMATS.has(n.format)) || announced(n);
 
 interface FranchiseMedia {
   id: number;
@@ -90,7 +98,7 @@ const MEDIA_QUERY = `
             relationType
             node {
               ${MEDIA_FIELDS}
-              relations { edges { relationType node { id type format } } }
+              relations { edges { relationType node { id type format status } } }
             }
           }
         }
@@ -107,7 +115,7 @@ function chainEdges<N extends RelationNode>(edges: Array<Edge<N>> | undefined): 
   return (edges ?? [])
     .filter((e) => (e.relationType === 'SEQUEL' || e.relationType === 'PREQUEL') && e.node)
     .map((e) => e.node as N)
-    .filter((n) => n.type === 'ANIME' && !!n.format && BRIDGE_FORMATS.has(n.format));
+    .filter((n) => n.type === 'ANIME' && isBridge(n));
 }
 
 /** Películas e historias paralelas: se muestran, pero no se sigue la cadena por ellas. */
@@ -115,7 +123,7 @@ function sideEdges<N extends RelationNode>(edges: Array<Edge<N>> | undefined): N
   return (edges ?? [])
     .filter((e) => e.relationType === 'SIDE_STORY' && e.node)
     .map((e) => e.node as N)
-    .filter((n) => n.type === 'ANIME' && !!n.format && SEASON_FORMATS.has(n.format));
+    .filter((n) => n.type === 'ANIME' && isSeason(n));
 }
 
 const SIDE_QUERY = `
@@ -175,7 +183,7 @@ export async function getFranchiseScoresAction(mediaId: number): Promise<Franchi
     for (const m of extra?.Page.media ?? []) found.set(m.id, m);
   }
 
-  const medias = Array.from(found.values()).filter((m) => m.id === startId || (m.format && SEASON_FORMATS.has(m.format)));
+  const medias = Array.from(found.values()).filter((m) => m.id === startId || isSeason(m));
   if (medias.length === 0) return [];
 
   const dateKey = (m: FranchiseMedia): number => {

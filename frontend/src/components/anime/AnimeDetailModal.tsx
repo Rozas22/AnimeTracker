@@ -7,7 +7,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { X, Star, ExternalLink, Check, Plus, Minus, Sparkles, Play, ArrowLeft, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { getAnimeMediaAction, getFranchiseScoresAction, type FranchiseEntry } from '@/lib/anilist/franchise';
-import { completeSeasonsAction } from '@/lib/anilist/actions';
+import { completeSeasonsAction, planSeasonsAction } from '@/lib/anilist/actions';
 import { refreshCollectionCache } from '@/lib/anilist/client-save';
 import { getSpanishSynopsisAction } from '@/lib/anilist/synopsis';
 import { SagaPanel } from './SagaPanel';
@@ -196,6 +196,42 @@ export function AnimeDetailModal({ media, entry, onClose, onSaveProgress }: Anim
       }
       setBusyIds(new Set());
       setNotice(done === list.length ? (done === 1 ? 'Marcada como vista' : `${done} marcadas como vistas`) : 'Algunas no se pudieron guardar. Inténtalo de nuevo.');
+      setReloadKey((k) => k + 1);
+    },
+    [media, onSaveProgress, remember]
+  );
+
+  // Temporadas anunciadas o en emisión a "Planeo ver", sin salir de la tarjeta
+  const planSeasons = useCallback(
+    async (list: FranchiseEntry[]) => {
+      if (!media || list.length === 0) return;
+      setNotice(null);
+      setBusyIds(new Set(list.map((e) => e.mediaId)));
+      const payloadOf = (e: FranchiseEntry): SavePayload => ({ mediaId: e.mediaId, status: 'PLANNING', progress: 0, score: 0 });
+      let done = 0;
+      const own = list.find((e) => e.mediaId === media.id);
+      if (own && onSaveProgress) {
+        try {
+          await onSaveProgress(payloadOf(own));
+          remember(payloadOf(own));
+          done += 1;
+        } catch {
+          /* se informa abajo */
+        }
+      }
+      const rest = list.filter((e) => e.mediaId !== media.id || !onSaveProgress);
+      if (rest.length) {
+        const res = await planSeasonsAction(rest.map((e) => e.mediaId)).catch(() => ({ saved: [] as number[], failed: rest.map((e) => e.mediaId) }));
+        refreshCollectionCache();
+        for (const e of rest) {
+          if (!res.failed.includes(e.mediaId)) {
+            if (res.saved.includes(e.mediaId)) remember(payloadOf(e));
+            done += 1;
+          }
+        }
+      }
+      setBusyIds(new Set());
+      setNotice(done === list.length ? (done === 1 ? 'Añadida a Planeo ver' : `${done} añadidas a Planeo ver`) : 'Algunas no se pudieron guardar. Inténtalo de nuevo.');
       setReloadKey((k) => k + 1);
     },
     [media, onSaveProgress, remember]
@@ -431,7 +467,7 @@ export function AnimeDetailModal({ media, entry, onClose, onSaveProgress }: Anim
               </p>
             )}
 
-            <SagaPanel entries={entries} currentId={current.id} busyIds={busyIds} onOpen={(id) => void openSeason(id)} onComplete={completeSeasons} />
+            <SagaPanel entries={entries} currentId={current.id} busyIds={busyIds} onOpen={(id) => void openSeason(id)} onComplete={completeSeasons} onPlan={planSeasons} />
 
             {/* Sinopsis */}
             <div className="space-y-1.5">

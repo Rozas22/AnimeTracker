@@ -145,6 +145,7 @@ export async function searchAnimeCatalogAction(
     format,
     status,
     genre,
+    tag,
     season,
     seasonYear,
     sort = ['POPULARITY_DESC', 'SCORE_DESC'],
@@ -158,6 +159,8 @@ export async function searchAnimeCatalogAction(
       $format: MediaFormat
       $status: MediaStatus
       $genre: String
+      $tag: String
+      $minimumTagRank: Int
       $season: MediaSeason
       $seasonYear: Int
       $sort: [MediaSort]
@@ -177,6 +180,8 @@ export async function searchAnimeCatalogAction(
           format: $format
           status: $status
           genre: $genre
+          tag: $tag
+          minimumTagRank: $minimumTagRank
           season: $season
           seasonYear: $seasonYear
           sort: $sort
@@ -204,6 +209,11 @@ export async function searchAnimeCatalogAction(
   }
   if (genre && genre !== 'ALL') {
     variables['genre'] = genre;
+  }
+  if (tag && tag.trim()) {
+    variables['tag'] = tag.trim().slice(0, 60);
+    // Solo animes donde la temática pesa de verdad (si no, BLEACH sale como isekai)
+    variables['minimumTagRank'] = 60;
   }
   if (season) {
     variables['season'] = season;

@@ -23,35 +23,82 @@ export interface SearchCatalogViewProps {
   initialMedia: Media[];
   initialHasNextPage: boolean;
   anilistUserId: number;
+  /** Tu estado en la lista de cada anime, para marcar los carteles */
+  myStatuses: Record<number, MediaListStatus>;
 }
 
-const GENRE_OPTIONS: readonly string[] = [
-  'ALL',
-  'Action',
-  'Adventure',
-  'Comedy',
-  'Drama',
-  'Fantasy',
-  'Horror',
-  'Mystery',
-  'Psychological',
-  'Romance',
-  'Sci-Fi',
-  'Slice of Life',
-  'Sports',
-  'Supernatural',
-  'Thriller',
+/** Géneros de AniList (sin los de adultos) con su nombre en español. */
+const GENRES: ReadonlyArray<[string, string]> = [
+  ['Action', 'Acción'],
+  ['Adventure', 'Aventura'],
+  ['Comedy', 'Comedia'],
+  ['Drama', 'Drama'],
+  ['Fantasy', 'Fantasía'],
+  ['Horror', 'Terror'],
+  ['Mahou Shoujo', 'Mahou Shoujo'],
+  ['Mecha', 'Mecha'],
+  ['Music', 'Música'],
+  ['Mystery', 'Misterio'],
+  ['Psychological', 'Psicológico'],
+  ['Romance', 'Romance'],
+  ['Sci-Fi', 'Ciencia ficción'],
+  ['Slice of Life', 'Recuentos de la vida'],
+  ['Sports', 'Deportes'],
+  ['Supernatural', 'Sobrenatural'],
+  ['Thriller', 'Suspense'],
 ];
+
+/** Temáticas: en AniList son etiquetas, no géneros (Isekai, por ejemplo). */
+const THEMES: ReadonlyArray<[string, string]> = [
+  ['Isekai', 'Isekai'],
+  ['Reincarnation', 'Reencarnación'],
+  ['Shounen', 'Shounen'],
+  ['Seinen', 'Seinen'],
+  ['Shoujo', 'Shoujo'],
+  ['Josei', 'Josei'],
+  ['Super Power', 'Superpoderes'],
+  ['Magic', 'Magia'],
+  ['Martial Arts', 'Artes marciales'],
+  ['School', 'Escolar'],
+  ['Dungeon', 'Mazmorras'],
+  ['Video Games', 'Videojuegos'],
+  ['Cultivation', 'Cultivo'],
+  ['Gods', 'Dioses'],
+  ['Demons', 'Demonios'],
+  ['Vampire', 'Vampiros'],
+  ['Military', 'Militar'],
+  ['Samurai', 'Samuráis'],
+  ['Ninja', 'Ninjas'],
+  ['Detective', 'Detectives'],
+  ['Survival', 'Supervivencia'],
+  ['Post-Apocalyptic', 'Postapocalíptico'],
+  ['Zombie', 'Zombis'],
+  ['Revenge', 'Venganza'],
+  ['Time Manipulation', 'Viajes en el tiempo'],
+  ['Time Loop', 'Bucle temporal'],
+  ['Iyashikei', 'Iyashikei (relajante)'],
+  ['Idol', 'Idols'],
+  ['Food', 'Cocina'],
+];
+
+/** Temáticas a un toque bajo el buscador. */
+const QUICK_THEMES = ['Isekai', 'Reincarnation', 'Shounen', 'Super Power', 'Magic', 'Dungeon'];
+
+/** "g:Action" → género, "t:Isekai" → etiqueta */
+const splitCategory = (value: string): { genre?: string; tag?: string } =>
+  value.startsWith('g:') ? { genre: value.slice(2) } : value.startsWith('t:') ? { tag: value.slice(2) } : {};
 
 export function SearchCatalogView({
   initialMedia,
   initialHasNextPage,
   anilistUserId,
+  myStatuses,
 }: SearchCatalogViewProps): React.JSX.Element {
   const [query, setQuery] = useState<string>('');
   const [format, setFormat] = useState<MediaFormat | 'ALL'>('ALL');
   const [status, setStatus] = useState<MediaStatus | 'ALL'>('ALL');
-  const [genre, setGenre] = useState<string>('ALL');
+  const [category, setCategory] = useState<string>('ALL');
+  const [statuses, setStatuses] = useState<Record<number, MediaListStatus>>(myStatuses);
 
   const [results, setResults] = useState<Media[]>(initialMedia);
   const [page, setPage] = useState<number>(1);
@@ -72,7 +119,7 @@ export function SearchCatalogView({
           perPage: 18,
           format,
           status,
-          genre,
+          ...splitCategory(category),
         });
 
         if (res.rateLimited && res.error) {
@@ -90,7 +137,7 @@ export function SearchCatalogView({
     }, 380);
 
     return () => clearTimeout(timer);
-  }, [query, format, status, genre]);
+  }, [query, format, status, category]);
 
   const handleLoadMore = (): void => {
     const nextPage = page + 1;
@@ -101,7 +148,7 @@ export function SearchCatalogView({
         perPage: 18,
         format,
         status,
-        genre,
+        ...splitCategory(category),
       });
 
       if (res.data) {
@@ -179,17 +226,51 @@ export function SearchCatalogView({
 
           <div className="md:col-span-2 flex items-center gap-1.5 rounded-xl bg-background/90 border border-white/15 px-3 py-2">
             <select
-              value={genre}
-              onChange={(e) => setGenre(e.target.value)}
+              value={category}
+              onChange={(e) => setCategory(e.target.value)}
+              aria-label="Género o temática"
               className="w-full bg-transparent text-xs font-semibold text-white focus:outline-none"
             >
-              {GENRE_OPTIONS.map((g) => (
-                <option key={g} value={g} className="bg-slate-900">
-                  {g === 'ALL' ? 'Género: Todos' : g}
-                </option>
-              ))}
+              <option value="ALL" className="bg-slate-900">Género: Todos</option>
+              <optgroup label="Géneros" className="bg-slate-900">
+                {GENRES.map(([value, label]) => (
+                  <option key={value} value={`g:${value}`} className="bg-slate-900">
+                    {label}
+                  </option>
+                ))}
+              </optgroup>
+              <optgroup label="Temáticas" className="bg-slate-900">
+                {THEMES.map(([value, label]) => (
+                  <option key={value} value={`t:${value}`} className="bg-slate-900">
+                    {label}
+                  </option>
+                ))}
+              </optgroup>
             </select>
           </div>
+        </div>
+
+        {/* Temáticas rápidas */}
+        <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1" role="group" aria-label="Temáticas rápidas">
+          {QUICK_THEMES.map((value) => {
+            const active = category === `t:${value}`;
+            const label = THEMES.find(([v]) => v === value)?.[1] ?? value;
+            return (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setCategory(active ? 'ALL' : `t:${value}`)}
+                className={
+                  active
+                    ? 'h-9 shrink-0 rounded-full bg-kurama px-3.5 text-xs font-bold text-ink'
+                    : 'h-9 shrink-0 rounded-full bg-white/[0.07] px-3.5 text-xs font-semibold text-white transition-colors hover:bg-white/[0.12]'
+                }
+              >
+                {label}
+              </button>
+            );
+          })}
         </div>
       </div>
 
@@ -211,6 +292,7 @@ export function SearchCatalogView({
               <AnimeCard
                 key={media.id}
                 media={media}
+                listStatus={statuses[media.id] ?? null}
                 onSelect={(m) => setSelectedMedia(m)}
               />
             ))}
@@ -248,6 +330,7 @@ export function SearchCatalogView({
           progress: number;
           score: number;
         }) => {
+          setStatuses((prev) => ({ ...prev, [payload.mediaId]: payload.status }));
           await saveProgress({
             anilistUserId,
             mediaId: payload.mediaId,

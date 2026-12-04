@@ -305,6 +305,8 @@ export interface AnimeSearchFilters {
   format?: MediaFormat | 'ALL';
   status?: MediaStatus | 'ALL';
   genre?: string | 'ALL';
+  /** Etiqueta de AniList (p. ej. "Isekai"), que no es un género */
+  tag?: string;
   season?: MediaSeason;
   seasonYear?: number;
   sort?: MediaSort[];

@@ -14,6 +14,8 @@ export interface PosterTileProps {
   meta?: string;
   /** Etiqueta superior izquierda (p. ej. "Mié 18:00", "En emisión") */
   badge?: string;
+  /** Marca de tu lista sobre el título (p. ej. "Vista", "Viendo") */
+  mark?: { label: string; tone: 'done' | 'watching' | 'dropped' | 'neutral' } | null;
   /** Variante del badge */
   badgeTone?: 'live' | 'neutral' | 'accent';
   /** Nota visible (0-10) en la esquina superior derecha */
@@ -46,6 +48,7 @@ export function PosterTile({
   tint,
   meta,
   badge,
+  mark,
   badgeTone = 'neutral',
   score,
   progress,
@@ -154,6 +157,19 @@ export function PosterTile({
           </div>
 
           <div className="pointer-events-none absolute inset-x-2.5 bottom-2.5 z-[15]">
+            {mark && (
+              <span
+                className={cn(
+                  'mb-1 inline-flex rounded-md px-1.5 py-0.5 text-[10px] font-bold leading-tight',
+                  mark.tone === 'done' && 'bg-kurama text-ink',
+                  mark.tone === 'watching' && 'bg-sky-400 text-ink',
+                  mark.tone === 'dropped' && 'bg-rose-500 text-white',
+                  mark.tone === 'neutral' && 'bg-white/90 text-ink'
+                )}
+              >
+                {mark.label}
+              </span>
+            )}
             <p className={cn('line-clamp-2 font-semibold leading-snug text-white', featured ? 'text-lg sm:text-xl' : 'text-[13px]')}>{title}</p>
             {meta && <p className={cn('mt-0.5 truncate text-white/75 tabular', featured ? 'text-sm' : 'text-[11px]')}>{meta}</p>}
           </div>

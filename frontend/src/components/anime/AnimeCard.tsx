@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { PosterTile } from '@/components/wall/PosterTile';
-import type { Media, MediaListEntry } from '@/types/anilist';
+import type { Media, MediaListEntry, MediaListStatus } from '@/types/anilist';
 
 export interface AnimeCardProps {
   media: Media;
@@ -10,7 +10,18 @@ export interface AnimeCardProps {
   onSelect: (media: Media, entry?: MediaListEntry | null) => void;
   onQuickIncrement?: (entry: MediaListEntry, e?: React.MouseEvent<HTMLButtonElement>) => void;
   isUpdating?: boolean;
+  /** Estado en tu lista, para marcar el cartel en el buscador */
+  listStatus?: MediaListStatus | null;
 }
+
+const LIST_MARK: Record<MediaListStatus, { label: string; tone: 'done' | 'watching' | 'dropped' | 'neutral' }> = {
+  COMPLETED: { label: '✓ Vista', tone: 'done' },
+  CURRENT: { label: 'Viendo', tone: 'watching' },
+  REPEATING: { label: 'Repitiendo', tone: 'watching' },
+  DROPPED: { label: 'Abandonada', tone: 'dropped' },
+  PAUSED: { label: 'En pausa', tone: 'neutral' },
+  PLANNING: { label: 'Planeo ver', tone: 'neutral' },
+};
 
 const dayFmt = new Intl.DateTimeFormat('es-ES', { weekday: 'short', hour: '2-digit', minute: '2-digit' });
 
@@ -24,6 +35,7 @@ export function AnimeCard({
   onSelect,
   onQuickIncrement,
   isUpdating = false,
+  listStatus = null,
 }: AnimeCardProps): React.JSX.Element {
   const title = media.title.userPreferred || media.title.romaji || media.title.english || 'Anime';
   const coverUrl = media.coverImage.extraLarge || media.coverImage.large || media.coverImage.medium || null;
@@ -47,6 +59,7 @@ export function AnimeCard({
       meta={meta}
       badge={next ? `Ep ${next.episode} · ${dayFmt.format(new Date(next.airingAt * 1000))}` : undefined}
       badgeTone={next ? 'live' : 'neutral'}
+      mark={listStatus ? LIST_MARK[listStatus] : null}
       score={score}
       progress={pct}
       onSelect={() => onSelect(media, entry)}

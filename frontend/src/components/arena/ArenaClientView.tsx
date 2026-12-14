@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import confetti from 'canvas-confetti';
@@ -18,6 +19,8 @@ import {
 import { cn } from '@/lib/utils';
 import { AnimeFrame } from '@/components/frames/AnimeFrame';
 import { ArenaStage } from './ArenaStage';
+import { ShowcaseStrip } from '@/components/cromos/ShowcaseStrip';
+import type { CardView } from '@/lib/cromos/types';
 import { RetoEntryCard } from '@/components/reto/RetoEntryCard';
 import { LigasEntryCard } from '@/components/ligas/LigasEntryCard';
 import {
@@ -43,6 +46,8 @@ export interface ArenaClientViewProps {
   monthlyWinners: MonthlyWinnerRow[];
   activePrize: MonthlyPrizeRow | null;
   currentUserId: number;
+  /** Vitrinas de cromos de los jugadores públicos */
+  showcases?: Record<number, CardView[]>;
 }
 
 type LeagueTab = 'monthly' | 'global' | 'legends';
@@ -76,6 +81,7 @@ export function ArenaClientView({
   monthlyWinners,
   activePrize,
   currentUserId,
+  showcases,
 }: ArenaClientViewProps): React.JSX.Element {
   const [users, setUsers] = useState<UserProfileRow[]>(initialUsers);
   const [activeLeague, setActiveLeague] = useState<LeagueTab>('monthly');
@@ -93,6 +99,7 @@ export function ArenaClientView({
   const [isVerifying, setIsVerifying] = useState<boolean>(false);
   const [correctCount, setCorrectCount] = useState<number>(0);
   const [alreadyPlayed, setAlreadyPlayed] = useState<boolean>(false);
+  const [cardPack, setCardPack] = useState<boolean>(false);
   const router = useRouter();
   const nextQuestionTimer = useRef<number | null>(null);
   const earnedPoints = useRef<boolean>(false);
@@ -185,6 +192,7 @@ export function ArenaClientView({
       setRevealedCorrect(result.correctAnswer);
 
       if (result.isCorrect) setCorrectCount((prev) => prev + 1);
+      if (result.cardPack) setCardPack(true);
       if (result.pointsAwarded > 0) {
         earnedPoints.current = true;
         setSessionPoints((prev) => prev + result.pointsAwarded);
@@ -398,6 +406,7 @@ export function ArenaClientView({
                       <Medal className="h-3.5 w-3.5" style={{ color: TIER_COLOR[league.id] }} aria-hidden="true" />
                       {league.name}
                     </p>
+                    {showcases?.[player.anilist_id]?.length ? <ShowcaseStrip cards={showcases[player.anilist_id]!} className="mt-1.5" /> : null}
                   </div>
                 </div>
                 <div className="shrink-0 text-right">
@@ -519,6 +528,14 @@ export function ArenaClientView({
                     )}
                     .{alreadyPlayed && ' Mañana habrá preguntas nuevas.'}
                   </p>
+                  {cardPack && (
+                    <Link
+                      href="/cromos"
+                      className="mb-3 flex items-center justify-center gap-2 rounded-[10px] border border-kurama/40 bg-kurama/10 px-4 py-3 text-sm font-semibold text-white"
+                    >
+                      🎴 ¡Has ganado un sobre de cromos! Ábrelo en Cromos
+                    </Link>
+                  )}
                   <button
                     type="button"
                     onClick={handleCloseQuiz}

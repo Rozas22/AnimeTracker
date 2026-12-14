@@ -16,6 +16,7 @@ import {
   Bell,
   Settings,
   Sparkles,
+  GalleryVerticalEnd,
   type LucideIcon,
   LogOut,
 } from 'lucide-react';
@@ -71,6 +72,13 @@ const NAV_ITEMS: readonly NavItem[] = [
     icon: Swords,
     badge: 'PL',
     showInMobileBar: true,
+  },
+  {
+    label: 'Cromos',
+    shortLabel: 'Cromos',
+    href: '/cromos',
+    icon: GalleryVerticalEnd,
+    showInMobileBar: false,
   },
   {
     label: 'Ligas privadas',
@@ -340,6 +348,19 @@ export function NavigationShell({
               <span className="font-display text-xs font-bold text-kurama tabular">
                 Nv.{unifiedLevel.computedLevel}
               </span>
+            </Link>
+
+            <Link
+              href="/cromos"
+              aria-label="Cromos"
+              className={cn(
+                'rounded-xl border p-2 transition-colors',
+                pathname.startsWith('/cromos')
+                  ? 'border-transparent bg-popover text-kurama'
+                  : 'border-transparent bg-card text-muted-foreground hover:text-white'
+              )}
+            >
+              <GalleryVerticalEnd className="h-4 w-4" />
             </Link>
 
             <Link

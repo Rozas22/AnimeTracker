@@ -3,6 +3,8 @@
 import { createAdminClient } from '@/lib/supabase/server';
 import { getVerifiedAniListId } from '@/lib/session-server';
 import type { QuizRow } from '@/types/database';
+import { rewardQuizAnswer, rewardQuizCompleted } from '@/lib/cromos/server';
+import { COINS_PER_CORRECT_ANSWER } from '@/lib/cromos/rarity';
 
 /**
  * Pregunta de Quiz pública enviada al navegador SIN `correct_answer` (Anti-Cheat).
@@ -10,6 +12,8 @@ import type { QuizRow } from '@/types/database';
 export type PublicQuizQuestion = Omit<QuizRow, 'correct_answer'>;
 
 export interface VerifyAnswerResult {
+  /** Se ha ganado el sobre de cromos del quiz de hoy */
+  cardPack?: boolean;
   isCorrect: boolean;
   correctAnswer: string;
   pointsAwarded: number;
@@ -270,11 +274,32 @@ export async function submitQuizAnswerAction(params: {
     }
   }
 
+  // Cromos: monedas por acierto y un sobre al terminar el quiz del día.
+  // Va aparte de los puntos de liga, que no cambian.
+  let cardPack = false;
+  if (anilistUserId) {
+    try {
+      if (pointsAwarded > 0) await rewardQuizAnswer(anilistUserId, questionId, COINS_PER_CORRECT_ANSWER);
+      const { count } = await supabase
+        .from('quiz_answers' as never)
+        .select('question_id', { count: 'exact', head: true })
+        .eq('anilist_id' as never, anilistUserId as never)
+        .gte('answered_at' as never, startOfUTCDay() as never);
+      if ((count ?? 0) >= 5) {
+        const today = await getDailyQuizQuestionsAction();
+        if (today.questions.length > 0 && today.nextIndex >= today.questions.length) cardPack = await rewardQuizCompleted(anilistUserId);
+      }
+    } catch (e) {
+      console.warn('[quiz] cromos:', e instanceof Error ? e.message : e);
+    }
+  }
+
   return {
     isCorrect,
     correctAnswer,
     pointsAwarded,
     newMonthlyPoints,
     newTotalQuizPoints,
+    cardPack,
   };
 }

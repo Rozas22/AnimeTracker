@@ -11,6 +11,9 @@ import { TrophyShowcase } from '@/components/dashboard/TrophyShowcase';
 import { DashboardSkeleton } from '@/components/dashboard/DashboardSkeleton';
 import type { AniListUser } from '@/types/anilist';
 import type { UserProfileRow, UserAchievementRow } from '@/types/database';
+import { ProfileCromos } from '@/components/cromos/ProfileCromos';
+import { getProfileCromos } from '@/lib/cromos/server';
+import { getVerifiedAniListId } from '@/lib/session-server';
 
 const REAL_AVATAR_URL =
   'https://s4.anilist.co/file/anilistcdn/user/avatar/large/b7952169-aN2k8haFFNOq.png';
@@ -94,9 +97,10 @@ async function DashboardContent(): Promise<React.JSX.Element> {
     getWeeklyAiringScheduleAction(),
   ]);
 
-  const collectionResult = await getUserAnimeCollectionAction({
-    userId: authData.anilistId,
-  });
+  const [collectionResult, cromos] = await Promise.all([
+    getUserAnimeCollectionAction({ userId: authData.anilistId }),
+    getVerifiedAniListId().then((me) => (me ? getProfileCromos(me).catch(() => null) : null)),
+  ]);
 
   // Los datos de ejemplo solo se usan en desarrollo local; en producción, si AniList
   // no responde, se muestra el perfil del usuario con las estadísticas a cero.
@@ -136,6 +140,8 @@ async function DashboardContent(): Promise<React.JSX.Element> {
         anilistUserId={authData.anilistId ?? anilistUser.id}
         afterFirstRow={<StatsStrip statistics={anilistUser.statistics.anime} entries={entries} />}
       />
+
+      {cromos && <ProfileCromos showcase={cromos.showcase} unopened={cromos.unopened} totalCards={cromos.totalCards} />}
 
       <TrophyShowcase
         currentLevel={unifiedLevelNumber}

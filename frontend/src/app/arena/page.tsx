@@ -2,6 +2,8 @@ import React from 'react';
 import { createClient } from '@/lib/supabase/server';
 import { getServerAuthenticatedUser } from '@/lib/auth';
 import { ArenaClientView } from '@/components/arena/ArenaClientView';
+import { getShowcases } from '@/lib/cromos/server';
+import type { CardView } from '@/lib/cromos/types';
 import type { UserProfileRow, MonthlyWinnerRow } from '@/types/database';
 
 const FALLBACK_USERS: UserProfileRow[] = [
@@ -67,8 +69,15 @@ export default async function ArenaPage(): Promise<React.JSX.Element> {
       ? winnersResult.data
       : process.env.NODE_ENV !== 'production' ? FALLBACK_WINNERS : [];
 
+  // Vitrinas solo de perfiles públicos (y la tuya)
+  const showcaseIds = users
+    .filter((u) => u.profile_visibility === 'public' || u.anilist_id === authUser?.anilistId)
+    .map((u) => u.anilist_id);
+  const showcaseMap = await getShowcases(showcaseIds).catch(() => new Map<number, CardView[]>());
+
   return (
     <ArenaClientView
+      showcases={Object.fromEntries(showcaseMap)}
       initialUsers={users}
       monthlyWinners={winners}
       activePrize={prizeResult.data ?? null}

@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { getSupabaseUrl, getSupabaseServerKey } from '../../lib/supabase/env';
+import { rewardMonthlyPodium } from '../../lib/cromos/podium';
 
 /**
  * /api/close-month
@@ -85,6 +86,9 @@ export default async function handler(req, res) {
             }
             if (winError) console.error('monthly_winners insert error:', winError.message);
         }
+
+        // Cromos del podio (antes de poner los puntos a cero; cada premio se da una sola vez)
+        await rewardMonthlyPodium(prevMonth, prevYear);
 
         // Reset monthly points
         await supabase.from('users')

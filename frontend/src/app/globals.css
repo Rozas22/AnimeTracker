@@ -610,3 +610,80 @@
     .group:hover .emblem-3d > .trophy-emblem,
     .emblem-3d:hover > .trophy-emblem { transform: none; }
   }
+
+/* ─── Cromos: carta holográfica ─────────────────────────────────────────
+   --rx/--ry giran la carta, --mx/--my mueven el brillo. --holo (0-1) es
+   cuánto brillo lleva según la rareza; --c1/--c2 son los colores del marco. */
+.holo-card {
+  --rx: 0deg;
+  --ry: 0deg;
+  --mx: 50%;
+  --my: 50%;
+  --holo: 0.3;
+  transform-style: preserve-3d;
+  transform: rotateX(var(--rx)) rotateY(var(--ry));
+  transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.4s ease-out;
+  will-change: transform;
+}
+.holo-card[data-active='true'] {
+  transition-duration: 0.08s, 0.4s;
+}
+.holo-frame {
+  background: linear-gradient(135deg, var(--c1), var(--c2) 50%, var(--c1));
+}
+.holo-shine {
+  mix-blend-mode: color-dodge;
+  opacity: calc(var(--holo) * 0.9);
+  background:
+    repeating-linear-gradient(
+      115deg,
+      hsl(0 90% 65% / 0.55) 0%,
+      hsl(55 95% 60% / 0.55) 7%,
+      hsl(140 85% 55% / 0.55) 14%,
+      hsl(200 95% 60% / 0.55) 21%,
+      hsl(275 90% 65% / 0.55) 28%,
+      hsl(0 90% 65% / 0.55) 35%
+    );
+  background-size: 300% 300%;
+  background-position: var(--mx) var(--my);
+  transition: opacity 0.3s ease-out;
+}
+.holo-glare {
+  mix-blend-mode: overlay;
+  background: radial-gradient(circle at var(--mx) var(--my), rgb(255 255 255 / 0.75), rgb(255 255 255 / 0.1) 38%, transparent 65%);
+}
+.holo-sparkle {
+  mix-blend-mode: color-dodge;
+  opacity: calc(var(--holo) * 0.7);
+  background-image:
+    radial-gradient(circle at 20% 30%, white 0 1px, transparent 2px),
+    radial-gradient(circle at 70% 20%, white 0 1px, transparent 2px),
+    radial-gradient(circle at 40% 75%, white 0 1px, transparent 2px),
+    radial-gradient(circle at 85% 65%, white 0 1px, transparent 2px);
+  background-size: 60px 60px;
+  background-position: var(--mx) var(--my);
+}
+@media (prefers-reduced-motion: reduce) {
+  .holo-card {
+    transform: none !important;
+    transition: none;
+  }
+}
+.pack-float {
+  animation: pack-float 3.2s ease-in-out infinite;
+}
+@keyframes pack-float {
+  0%, 100% { transform: translateY(0) rotate(-2deg); }
+  50% { transform: translateY(-10px) rotate(2deg); }
+}
+.pack-shake {
+  animation: pack-shake 0.5s ease-in-out infinite;
+}
+@keyframes pack-shake {
+  0%, 100% { transform: rotate(0) scale(1); }
+  25% { transform: rotate(-4deg) scale(1.03); }
+  75% { transform: rotate(4deg) scale(1.03); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pack-float, .pack-shake { animation: none; }
+}

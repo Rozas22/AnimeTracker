@@ -5,6 +5,7 @@ import { revalidatePath, revalidateTag } from 'next/cache';
 import { cookies } from 'next/headers';
 import { createClient, createAdminClient } from '@/lib/supabase/server';
 import { getVerifiedAniListId } from '@/lib/session-server';
+import { afterProgressSaved } from '@/lib/cromos/server';
 import { calculateLevel, resolveUnifiedUserLevel, isFrameUnlocked, type FrameType } from '@/lib/league';
 import { fetchPublicAniListUserById } from '@/lib/auth';
 import { MEDIA_CORE_FRAGMENT } from './fragments';
@@ -413,6 +414,9 @@ export async function saveAnimeProgressAction(
   // 3. La caché de la colección se invalida desde el navegador (refreshCollectionCache):
   //    hacerlo aquí haría que Next volviera a pintar la página y cerrara la ficha abierta.
 
+  // 4. Cromos: sobres por progreso y por completar (no cambia los puntos)
+  if (verifiedId) await afterProgressSaved(verifiedId, input.status === 'COMPLETED' ? [input.mediaId] : []);
+
   return {
     data: {
       updatedProgress: input.progress ?? 0,
@@ -485,6 +489,9 @@ export async function completeSeasonsAction(
         .eq('anilist_id', verifiedId);
     }
   }
+
+  // Cromos: sobres por progreso y por las temporadas completadas
+  if (saved.length) await afterProgressSaved(verifiedId, saved);
 
   return { saved, failed };
 }

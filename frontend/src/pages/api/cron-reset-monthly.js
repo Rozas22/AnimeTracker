@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { getSupabaseUrl, getSupabaseServerKey } from '../../lib/supabase/env';
 import { awardChallengePodium } from '../../lib/reto/league';
+import { rewardMonthlyPodium } from '../../lib/cromos/podium';
 
 const supabaseUrl = getSupabaseUrl();
 const supabaseKey = getSupabaseServerKey();
@@ -68,6 +69,10 @@ async function runMonthlyReset(res) {
         }
         if (winError) console.error('monthly_winners insert error:', winError.message);
     }
+
+    // 2c. Cromos: sobre mítico y carta exclusiva al 1.º, sobre épico al 2.º y 3.º
+    //     (antes de poner los puntos a cero)
+    await rewardMonthlyPodium(prevMonth, prevYear);
 
     // 3. Reset monthly_quiz_points for ALL users
     const { error: resetError } = await supabase

@@ -14,21 +14,32 @@ export interface HoloCardProps {
   /** Copias que tienes (se enseña "x3") */
   copies?: number;
   isNew?: boolean;
-  size?: 'sm' | 'md' | 'lg';
+  size?: 'sm' | 'md' | 'lg' | 'xl';
   /** Sin giro ni brillo (listas largas) */
   flat?: boolean;
   onClick?: () => void;
   selected?: boolean;
+  /**
+   * El giro sigue al dedo aunque se arrastre (vista ampliada). Por defecto el
+   * dedo puede desplazar la página o una fila de cartas sin quedarse atrapado.
+   */
+  touchTilt?: boolean;
   className?: string;
 }
 
-const SIZES = { sm: 'w-[118px]', md: 'w-[168px]', lg: 'w-[240px] sm:w-[260px]' } as const;
+const SIZES = {
+  sm: 'w-[118px]',
+  md: 'w-[clamp(136px,42vw,168px)]',
+  lg: 'w-[240px] sm:w-[260px]',
+  xl: 'w-[min(78vw,46vh,360px)]',
+} as const;
+const IMAGE_SIZES = { sm: '120px', md: '170px', lg: '260px', xl: '(max-width: 640px) 80vw, 360px' } as const;
 
 /**
  * Carta coleccionable: marco por rareza y brillo holográfico que sigue al
  * ratón o al dedo. Las épicas y míticas brillan más y llevan destellos.
  */
-export function HoloCard({ card, copies, isNew, size = 'md', flat = false, onClick, selected, className }: HoloCardProps): React.JSX.Element {
+export function HoloCard({ card, copies, isNew, size = 'md', flat = false, onClick, selected, touchTilt = false, className }: HoloCardProps): React.JSX.Element {
   const ref = useRef<HTMLDivElement>(null);
   const frame = useRef<number | null>(null);
   const style = RARITY_STYLES[card.rarity];
@@ -70,6 +81,7 @@ export function HoloCard({ card, copies, isNew, size = 'md', flat = false, onCli
         onPointerMove={(e) => move(e.clientX, e.clientY)}
         onPointerLeave={reset}
         onPointerUp={(e) => e.pointerType === 'touch' && reset()}
+        onPointerCancel={reset}
         className={cn('holo-card relative aspect-[5/7] w-full rounded-[14px] p-[3px]', flat && 'pointer-events-auto')}
         style={
           {
@@ -81,7 +93,8 @@ export function HoloCard({ card, copies, isNew, size = 'md', flat = false, onCli
               : card.rarity === 'mythic' || card.rarity === 'epic'
                 ? `0 0 26px -6px ${style.color}, 0 18px 40px -14px rgb(0 0 0 / 0.9)`
                 : '0 18px 40px -16px rgb(0 0 0 / 0.85)',
-            touchAction: flat ? undefined : 'none',
+            // 'none' solo en la vista ampliada: en filas y álbum el dedo desliza
+            touchAction: touchTilt && !flat ? 'none' : 'pan-x pan-y',
           } as React.CSSProperties
         }
       >
@@ -99,7 +112,7 @@ export function HoloCard({ card, copies, isNew, size = 'md', flat = false, onCli
                 src={card.imageUrl}
                 alt=""
                 fill
-                sizes={size === 'lg' ? '260px' : size === 'md' ? '170px' : '120px'}
+                sizes={IMAGE_SIZES[size]}
                 className="object-cover"
                 unoptimized={card.imageUrl.startsWith('http')}
               />
@@ -131,8 +144,8 @@ export function HoloCard({ card, copies, isNew, size = 'md', flat = false, onCli
             ) : null}
           </span>
           <span className="block border-t px-2 py-1.5" style={{ borderColor: `${style.color}55` }}>
-            <span className={cn('block truncate font-display font-bold text-white', size === 'sm' ? 'text-[11px]' : 'text-[13px]')}>{card.name}</span>
-            <span className="block truncate text-[10px] text-muted-foreground">{card.kind === 'exclusive' ? 'Carta exclusiva' : card.animeTitle}</span>
+            <span className={cn('block truncate font-display font-bold text-white', size === 'sm' ? 'text-[11px]' : size === 'xl' ? 'text-base' : 'text-[13px]')}>{card.name}</span>
+            <span className={cn('block truncate text-muted-foreground', size === 'xl' ? 'text-xs' : 'text-[10px]')}>{card.kind === 'exclusive' ? 'Carta exclusiva' : card.animeTitle}</span>
           </span>
         </Tag>
       </div>

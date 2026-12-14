@@ -1,0 +1,137 @@
+'use client';
+
+import React, { useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { cn } from '@/lib/utils';
+import { RARITY_STYLES } from '@/lib/cromos/rarity';
+import type { CardView } from '@/lib/cromos/types';
+import { HoloCard } from './HoloCard';
+
+export type LightboxCard = CardView & { copies?: number; obtainedAt?: string };
+
+const fmtDate = (iso?: string): string | null => {
+  if (!iso) return null;
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? null : d.toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' });
+};
+
+/**
+ * Cromo en grande. Se cierra tocando fuera, con la X o con Escape; las
+ * flechas (o ← →) pasan a la carta de al lado si se abrió desde una lista.
+ */
+export function CardLightbox({ cards, index, onIndex, onClose }: { cards: LightboxCard[]; index: number | null; onIndex: (i: number) => void; onClose: () => void }): React.JSX.Element | null {
+  const reduce = useReducedMotion();
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const open = index !== null && !!cards[index];
+  const card = open ? cards[index!]! : null;
+
+  useEffect(() => {
+    if (!open) return;
+    const prevOverflow = document.body.style.overflow;
+    const prevFocus = document.activeElement as HTMLElement | null;
+    document.body.style.overflow = 'hidden';
+    closeRef.current?.focus();
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key === 'Escape') onClose();
+      else if (e.key === 'ArrowRight' && index! < cards.length - 1) onIndex(index! + 1);
+      else if (e.key === 'ArrowLeft' && index! > 0) onIndex(index! - 1);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKey);
+      prevFocus?.focus?.();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, index, cards.length]);
+
+  if (typeof document === 'undefined') return null;
+  const style = card ? RARITY_STYLES[card.rarity] : null;
+  const date = fmtDate(card?.obtainedAt);
+
+  // Se cierra al instante (sin animación de salida) para que nunca quede una capa invisible bloqueando toques
+  return createPortal(
+    <>
+      {card && style && (
+        <motion.div
+          key="lightbox"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`${card.name}, carta ${style.label.toLowerCase()}`}
+          className="fixed inset-0 z-[90] flex flex-col items-center justify-center bg-black/85 px-4 pb-[max(env(safe-area-inset-bottom),1rem)] pt-[max(env(safe-area-inset-top),1rem)] backdrop-blur-md"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.15 }}
+          onClick={(e) => e.target === e.currentTarget && onClose()}
+        >
+          <button
+            ref={closeRef}
+            type="button"
+            onClick={onClose}
+            className="absolute right-4 top-[max(env(safe-area-inset-top),1rem)] flex h-11 w-11 items-center justify-center rounded-full bg-white/[0.1] text-white hover:bg-white/[0.18]"
+            aria-label="Cerrar"
+          >
+            <X className="h-5 w-5" />
+          </button>
+
+          <div className="flex items-center gap-2 sm:gap-6" onClick={(e) => e.target === e.currentTarget && onClose()}>
+            <NavButton dir="prev" disabled={index! <= 0} onClick={() => onIndex(index! - 1)} className="hidden sm:flex" />
+            <AnimatePresence mode="popLayout" initial={false}>
+              <motion.div
+                key={card.id + '-' + index}
+                initial={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.85, rotateY: -20 }}
+                animate={{ opacity: 1, scale: 1, rotateY: 0 }}
+                exit={reduce ? { opacity: 0, transition: { duration: 0.1 } } : { opacity: 0, scale: 0.92, transition: { duration: 0.12 } }}
+                transition={{ type: 'spring', stiffness: 260, damping: 24 }}
+                style={{ transformPerspective: 900, filter: card.rarity === 'epic' || card.rarity === 'mythic' ? `drop-shadow(0 0 30px ${style.accent}77)` : undefined }}
+              >
+                <HoloCard card={card} copies={card.copies} size="xl" touchTilt />
+              </motion.div>
+            </AnimatePresence>
+            <NavButton dir="next" disabled={index! >= cards.length - 1} onClick={() => onIndex(index! + 1)} className="hidden sm:flex" />
+          </div>
+
+          <div className="mt-5 max-w-sm text-center">
+            <p className="font-display text-xl font-extrabold text-white">{card.name}</p>
+            <p className="mt-0.5 text-sm text-slate-300">{card.kind === 'exclusive' ? 'Carta exclusiva' : card.animeTitle}</p>
+            <p className="mt-2 flex flex-wrap items-center justify-center gap-2 text-xs">
+              <span className="rounded-md px-2 py-0.5 font-bold uppercase tracking-wider text-ink" style={{ background: style.color }}>
+                {style.label}
+              </span>
+              {card.copies ? <span className="text-slate-300">{card.copies === 1 ? '1 copia' : `${card.copies} copias`}</span> : null}
+              {date && <span className="text-slate-400">· desde el {date}</span>}
+            </p>
+            {cards.length > 1 && (
+              // En el móvil las flechas van aquí abajo para no tapar la carta
+              <div className="mt-2 flex items-center justify-center gap-3">
+                <NavButton dir="prev" disabled={index! <= 0} onClick={() => onIndex(index! - 1)} className="sm:hidden" />
+                <p className="text-[11px] text-muted-foreground tabular">
+                  {index! + 1} de {cards.length}
+                </p>
+                <NavButton dir="next" disabled={index! >= cards.length - 1} onClick={() => onIndex(index! + 1)} className="sm:hidden" />
+              </div>
+            )}
+          </div>
+        </motion.div>
+      )}
+    </>,
+    document.body
+  );
+}
+
+function NavButton({ dir, disabled, onClick, className }: { dir: 'prev' | 'next'; disabled: boolean; onClick: () => void; className?: string }): React.JSX.Element {
+  const Icon = dir === 'prev' ? ChevronLeft : ChevronRight;
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      aria-label={dir === 'prev' ? 'Carta anterior' : 'Carta siguiente'}
+      className={cn('h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/[0.08] text-white transition-opacity hover:bg-white/[0.16] disabled:pointer-events-none disabled:opacity-25 sm:h-12 sm:w-12', className)}
+    >
+      <Icon className="h-5 w-5" />
+    </button>
+  );
+}

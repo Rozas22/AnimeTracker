@@ -2,7 +2,7 @@ import React from 'react';
 import Link from 'next/link';
 import { ChevronRight, GalleryVerticalEnd, Package } from 'lucide-react';
 import type { CardView } from '@/lib/cromos/types';
-import { HoloCard } from './HoloCard';
+import { ShowcaseGallery } from './ShowcaseGallery';
 
 /** Bloque del perfil: tu vitrina y los sobres que tienes sin abrir. */
 export function ProfileCromos({ showcase, unopened, totalCards }: { showcase: CardView[]; unopened: number; totalCards: number }): React.JSX.Element {
@@ -34,11 +34,7 @@ export function ProfileCromos({ showcase, unopened, totalCards }: { showcase: Ca
         </Link>
       </div>
       {showcase.length > 0 ? (
-        <div className="mt-4 flex gap-3 overflow-x-auto pb-1">
-          {showcase.map((c) => (
-            <HoloCard key={c.id} card={c} size="md" />
-          ))}
-        </div>
+        <ShowcaseGallery cards={showcase} className="mt-1" />
       ) : (
         <p className="mt-3 text-sm text-slate-400">
           {totalCards > 0 ? 'Elige hasta 3 cartas en el álbum para enseñarlas aquí.' : 'Abre tu primer sobre para empezar la colección.'}

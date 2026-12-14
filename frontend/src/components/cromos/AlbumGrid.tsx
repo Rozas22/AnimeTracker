@@ -7,6 +7,8 @@ import { setShowcaseAction } from '@/lib/cromos/actions';
 import { RARITIES, RARITY_RANK, RARITY_STYLES, SHOWCASE_SLOTS, type Rarity } from '@/lib/cromos/rarity';
 import type { OwnedCard } from '@/lib/cromos/types';
 import { HoloCard } from './HoloCard';
+import { CardLightbox } from './CardLightbox';
+import { ShowcaseGallery } from './ShowcaseGallery';
 
 type Sort = 'recent' | 'rarity' | 'name';
 
@@ -18,6 +20,8 @@ export function AlbumGrid({ cards, initialShowcase }: { cards: OwnedCard[]; init
   const [rarity, setRarity] = useState<Rarity | 'all'>('all');
   const [anime, setAnime] = useState<string>('all');
   const [sort, setSort] = useState<Sort>('recent');
+  /** Carta del álbum abierta en grande */
+  const [zoom, setZoom] = useState<number | null>(null);
   const [showcase, setShowcase] = useState<number[]>(initialShowcase);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<number[]>(initialShowcase);
@@ -113,13 +117,11 @@ export function AlbumGrid({ cards, initialShowcase }: { cards: OwnedCard[]; init
         <p className="mt-1 text-xs text-muted-foreground">
           {editing ? `Toca hasta ${SHOWCASE_SLOTS} cartas del álbum para fijarlas.` : 'Hasta 3 cartas que se ven en tu perfil público y en el ranking de la Arena.'}
         </p>
-        <div className="mt-3 flex gap-3 overflow-x-auto pb-1">
-          {(editing ? draft : showcase).length === 0 ? (
-            <p className="text-sm text-slate-400">Aún no has fijado ninguna carta.</p>
-          ) : (
-            (editing ? draft : showcase).map((id) => (byId.get(id) ? <HoloCard key={id} card={byId.get(id)!} size="sm" /> : null))
-          )}
-        </div>
+        {(editing ? draft : showcase).length === 0 ? (
+          <p className="mt-3 text-sm text-slate-400">Aún no has fijado ninguna carta.</p>
+        ) : (
+          <ShowcaseGallery cards={(editing ? draft : showcase).flatMap((id) => (byId.get(id) ? [byId.get(id)!] : []))} size="sm" className="mt-1" />
+        )}
         {message && (
           <p role="status" className="mt-2 text-xs text-slate-300">
             {message}
@@ -178,7 +180,7 @@ export function AlbumGrid({ cards, initialShowcase }: { cards: OwnedCard[]; init
       </div>
 
       <div className="grid grid-cols-[repeat(auto-fill,minmax(118px,1fr))] justify-items-center gap-3 sm:grid-cols-[repeat(auto-fill,minmax(168px,1fr))]">
-        {visible.map((c) => {
+        {visible.map((c, i) => {
           const picked = draft.includes(c.id);
           return (
             <div key={c.id} className="relative w-full max-w-[168px]">
@@ -186,7 +188,7 @@ export function AlbumGrid({ cards, initialShowcase }: { cards: OwnedCard[]; init
                 card={c}
                 copies={c.copies}
                 className="!w-full"
-                onClick={editing ? () => toggle(c.id) : undefined}
+                onClick={editing ? () => toggle(c.id) : () => setZoom(i)}
                 selected={editing ? picked : undefined}
               />
               {editing && picked && (
@@ -199,6 +201,7 @@ export function AlbumGrid({ cards, initialShowcase }: { cards: OwnedCard[]; init
         })}
       </div>
       {visible.length === 0 && <p className="text-sm text-slate-400">No hay cartas con ese filtro.</p>}
+      <CardLightbox cards={visible} index={zoom} onIndex={setZoom} onClose={() => setZoom(null)} />
     </div>
   );
 }

@@ -4,7 +4,7 @@ import React, { useCallback, useMemo, useState } from 'react';
 import { Coins, GalleryVerticalEnd, Gift, Info, Package, Sparkles } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { getCollectionAction, getCromosStateAction, redeemPackAction } from '@/lib/cromos/actions';
-import { COINS_PER_CORRECT_ANSWER, PACKS, RARITIES, RARITY_STYLES, type PackType } from '@/lib/cromos/rarity';
+import { COINS_PER_CORRECT_ANSWER, COINS_PER_RETO, PACKS, RARITIES, RARITY_STYLES, type PackType } from '@/lib/cromos/rarity';
 import type { CromosState, OwnedCard } from '@/lib/cromos/types';
 import { PackOpening } from './PackOpening';
 import { PackFallback } from './PackViewer3D';
@@ -186,8 +186,9 @@ export function CromosHome({ initialState, initialCollection, initialShowcase, i
                 <li>Terminar el quiz del día: 1 sobre de temporada.</li>
                 <li>Completar un anime: 1 sobre estándar (hasta 3 al día).</li>
                 <li>Cada 25 episodios vistos: 1 sobre estándar.</li>
-                <li>Subir de nivel: 1 sobre; cada 10 niveles, uno épico.</li>
+                <li>Subir de nivel: 1 sobre; cada 10 niveles alcanzados, uno épico.</li>
                 <li>Cada acierto en el quiz: {COINS_PER_CORRECT_ANSWER} monedas Kurama.</li>
+                <li>Terminar el reto diario: {COINS_PER_RETO} monedas Kurama.</li>
                 <li>Ganar el mes en la Arena: sobre mítico y carta exclusiva.</li>
               </ul>
               <p className="mt-3 text-xs text-muted-foreground">Los sobres no se compran con dinero: solo se ganan jugando.</p>

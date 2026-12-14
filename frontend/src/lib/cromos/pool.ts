@@ -45,9 +45,20 @@ interface MediaWithCharacters {
   characters: { nodes: CharacterNode[] } | null;
 }
 
+/**
+ * Foto de verdad: AniList pone "default.jpg" (el cartel NO IMAGE) a los
+ * personajes sin foto. Las cartas exclusivas usan imágenes de /cards.
+ */
+export function hasRealImage(url: string | null | undefined): url is string {
+  if (!url) return false;
+  if (url.startsWith('/cards/')) return true;
+  return url.startsWith('https://') && !/\/default\.(?:jpe?g|png|gif|webp)(?:\?.*)?$/i.test(url);
+}
+
 const toCandidate = (c: CharacterNode, animeId: number, animeTitle: string): Candidate | null => {
   const name = c.name?.userPreferred || c.name?.full;
-  if (!name) return null;
+  // Sin foto no hay carta: se coge otro personaje
+  if (!name || !hasRealImage(c.image?.large)) return null;
   const favourites = c.favourites ?? 0;
   return {
     characterId: c.id,
@@ -173,4 +184,17 @@ export function drawCandidate(pool: { main: Candidate[]; reserve: Candidate[] },
   }
   const any = pool.main.filter((c) => !used.has(c.characterId));
   return any.length ? pick(any) : null;
+}
+
+/** Foto actual de varios personajes (para reparar cartas guardadas sin foto). Null si AniList falla. */
+export async function characterImages(ids: number[]): Promise<Map<number, string | null> | null> {
+  const unique = Array.from(new Set(ids.filter((id) => id > 0))).slice(0, 50);
+  if (!unique.length) return new Map();
+  const data = await gql<{ Page: { characters: Array<{ id: number; image: { large: string | null } | null }> } }>(
+    `query ($ids: [Int]) { Page(perPage: 50) { characters(id_in: $ids) { id image { large } } } }`,
+    { ids: unique },
+    3600
+  );
+  if (!data?.Page) return null;
+  return new Map(data.Page.characters.map((c) => [c.id, c.image?.large ?? null]));
 }

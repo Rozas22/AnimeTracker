@@ -25,7 +25,8 @@ export const RARITY_STYLES: Record<Rarity, RarityStyle> = {
 
 /** Rareza de un personaje según sus favoritos en AniList. */
 export function rarityFromFavourites(favourites: number): Rarity {
-  if (favourites >= 40_000) return 'mythic';
+  // Unos 30 personajes de AniList pasan de 20.000 (el n.º 1 ronda los 40.000)
+  if (favourites >= 20_000) return 'mythic';
   if (favourites >= 8_000) return 'epic';
   if (favourites >= 1_000) return 'rare';
   return 'common';
@@ -93,6 +94,10 @@ export const RARITY_RANK: Record<Rarity, number> = { common: 0, rare: 1, epic: 2
 
 /** Cuántas monedas da cada acierto del quiz. */
 export const COINS_PER_CORRECT_ANSWER = 10;
+/** Monedas por terminar el reto diario (una vez al día). */
+export const COINS_PER_RETO = 30;
+/** Cada cuántos niveles hay un sobre épico de tramo. */
+export const LEVEL_TIER = 10;
 /** Canjes de monedas por sobre permitidos al día. */
 export const MAX_REDEEMS_PER_DAY = 3;
 /** Cartas que caben en la vitrina. */

@@ -4,6 +4,7 @@ import { ensureChallenge } from './challenge-store';
 import type { FullRound } from './generate';
 import { countMetric } from '@/lib/metrics/server';
 import { trackServerEvent } from '@/lib/telemetry';
+import { rewardRetoCompleted } from '@/lib/cromos/server';
 import { addLeaguePoints } from './league';
 import { challengeNumber } from './share';
 import {
@@ -119,6 +120,8 @@ async function commitRound(play: PlayRow, rounds: FullRound[], result: RoundResu
     const guest = Boolean(saved.guest_hash) || saved.source === 'guest';
     await countMetric('game_finished', guest ? 'guest' : 'account');
     void trackServerEvent('content_updated', { actor: player.kind === 'account' ? player.id : undefined, metadata: { action: 'reto_completed', score, guest } });
+    // Monedas Kurama por terminar el reto (solo con cuenta; nunca para la partida)
+    if (player.kind === 'account') await rewardRetoCompleted(player.id, saved.day).catch(() => undefined);
     return grantLeaguePoints(saved);
   }
   return saved;

@@ -5,8 +5,9 @@ import { randomInt } from 'node:crypto';
 import { trackServerEvent } from '@/lib/telemetry';
 import { createAdminClient } from '@/lib/supabase/server';
 import { getUserAnimeCollectionAction } from '@/lib/anilist/actions';
-import { buildPool, drawCandidate, type Candidate } from './pool';
-import { MAX_REDEEMS_PER_DAY, PACKS, RARITIES, RARITY_RANK, SHOWCASE_SLOTS, type PackType, type Rarity } from './rarity';
+import { buildPool, characterImages, drawCandidate, hasRealImage, type Candidate } from './pool';
+import { grantChampionPrize } from './podium';
+import { COINS_PER_CORRECT_ANSWER, COINS_PER_RETO, LEVEL_TIER, MAX_REDEEMS_PER_DAY, PACKS, RARITIES, RARITY_RANK, SHOWCASE_SLOTS, type PackType, type Rarity } from './rarity';
 import type { CardView, CromosState, OpenPackResult, OwnedCard, PackView } from './types';
 
 /* Las tablas de cromos no están en los tipos generados de Supabase */
@@ -102,6 +103,121 @@ export async function afterProgressSaved(me: number, completedIds: number[]): Pr
   }
 }
 
+/** Monedas por terminar el reto diario (una vez por día). */
+export async function rewardRetoCompleted(me: number, day: string): Promise<void> {
+  await grant(me, `reto:${day.slice(0, 10)}`, 'reto-monedas', null, 0, COINS_PER_RETO);
+}
+
+// ─── Puesta al día (idempotente) ──────────────────────────────────────────
+
+/** Día en que se estrenaron los cromos: lo jugado desde entonces da premio aunque se perdiera. */
+const CROMOS_LAUNCH = '2026-12-14';
+/** Preguntas del quiz diario: con todas respondidas, el quiz cuenta como terminado. */
+const QUIZ_SIZE = 5;
+
+async function grant(me: number, key: string, source: string, packType: PackType | null, packs: number, coins: number): Promise<string | null> {
+  const { data } = await db().rpc('grant_reward', {
+    p_user: me,
+    p_key: key.slice(0, 80),
+    p_source: source,
+    p_pack_type: packType,
+    p_packs: packs,
+    p_coins: coins,
+    p_daily_cap: 0,
+  });
+  return (data as string) ?? null;
+}
+
+/**
+ * Entrega lo que se pudo quedar sin dar: monedas del quiz y del reto desde el
+ * estreno, el sobre del quiz terminado, los meses ganados en la Arena (también
+ * los de antes de existir los cromos), los tramos de nivel (épico cada 10) y
+ * el sobre del nivel con el que entraste. Cada cosa tiene su clave en
+ * reward_grants, así que nunca se da dos veces. Devuelve los sobres nuevos.
+ */
+async function catchUpRewards(me: number): Promise<number> {
+  const since = `${CROMOS_LAUNCH}T00:00:00Z`;
+  const [{ data: user }, { data: granted }, { data: answers }, { data: plays }, { data: wins }] = await Promise.all([
+    db().from('users').select('level, cards_enrolled_at').eq('anilist_id', me).maybeSingle(),
+    db().from('reward_grants').select('reward_key').eq('anilist_id', me).limit(10000),
+    db().from('quiz_answers').select('question_id, correct, answered_at').eq('anilist_id', me).gte('answered_at', since).limit(5000),
+    db().from('challenge_plays').select('day').eq('anilist_id', me).not('finished_at', 'is', null).gte('day', CROMOS_LAUNCH).limit(2000),
+    db().from('monthly_winners').select('month, year').eq('anilist_id', me).limit(500),
+  ]);
+  if (!user?.cards_enrolled_at) return 0;
+  const have = new Set(((granted ?? []) as Array<{ reward_key: string }>).map((r) => r.reward_key));
+  let packs = 0;
+  const give = async (key: string, source: string, type: PackType | null, n: number, coins: number): Promise<void> => {
+    if (have.has(key.slice(0, 80))) return;
+    if ((await grant(me, key, source, type, n, coins)) === 'granted') packs += n;
+  };
+
+  // Quiz: monedas por acierto y sobre por terminarlo
+  const perDay = new Map<string, number>();
+  for (const a of (answers ?? []) as Array<{ question_id: string; correct: boolean; answered_at: string }>) {
+    const day = new Date(a.answered_at).toISOString().slice(0, 10);
+    perDay.set(day, (perDay.get(day) ?? 0) + 1);
+    if (a.correct) await give(`quiz-acierto:${day}:${a.question_id}`, 'quiz-monedas', null, 0, COINS_PER_CORRECT_ANSWER);
+  }
+  for (const [day, n] of perDay) if (n >= QUIZ_SIZE) await give(`quiz:${day}`, 'quiz', 'season', 1, 0);
+
+  // Reto diario terminado: monedas
+  for (const p of (plays ?? []) as Array<{ day: string }>) await give(`reto:${String(p.day).slice(0, 10)}`, 'reto-monedas', null, 0, COINS_PER_RETO);
+
+  // Meses ganados en la Arena
+  for (const w of (wins ?? []) as Array<{ month: number; year: number }>) {
+    const tag = `${w.year}-${String(w.month).padStart(2, '0')}`;
+    if (have.has(`campeon:${tag}`) && have.has(`carta-campeon:${tag}`)) continue;
+    packs += await grantChampionPrize(db(), me, w.month, w.year);
+  }
+
+  // Niveles: un épico por cada tramo de 10 alcanzado y un sobre por el nivel con el que entraste
+  const level = Math.max(0, Number(user.level) || 0);
+  for (let tier = LEVEL_TIER; tier <= level; tier += LEVEL_TIER) await give(`nivel-tramo:${tier}`, 'nivel-tramo', 'epic', 1, 0);
+  if (level > 0) await give('nivel-alta', 'nivel', 'standard', 1, 0);
+  return packs;
+}
+
+/**
+ * Cartas guardadas sin foto (el cartel NO IMAGE de AniList): si el personaje
+ * ya tiene foto se arregla la carta; si no, se quita del álbum y se da un
+ * sobre estándar a cambio (una vez por carta).
+ */
+async function repairBrokenCards(me: number): Promise<number> {
+  const { data } = await db().from('user_cards').select(`card_id, card:card_definitions(${DEF_COLUMNS})`).eq('anilist_id', me).limit(2000);
+  const broken = ((data ?? []) as Array<{ card_id: number; card: DefinitionRow | null }>).filter(
+    (r) => r.card && r.card.kind === 'character' && !hasRealImage(r.card.image_url)
+  );
+  if (!broken.length) return 0;
+  const images = await characterImages(broken.map((r) => r.card!.anilist_character_id ?? 0));
+  if (!images) return 0; // AniList no responde: se intenta en la próxima visita
+  let packs = 0;
+  for (const r of broken) {
+    const img = images.get(r.card!.anilist_character_id ?? 0);
+    if (hasRealImage(img)) {
+      await db().from('card_definitions').update({ image_url: img }).eq('id', r.card_id);
+      continue;
+    }
+    await db().from('user_showcase').delete().eq('anilist_id', me).eq('card_id', r.card_id);
+    await db().from('user_cards').delete().eq('anilist_id', me).eq('card_id', r.card_id);
+    if ((await grant(me, `carta-sin-imagen:${r.card_id}`, 'reparacion', 'standard', 1, 0)) === 'granted') packs += 1;
+  }
+  return packs;
+}
+
+/** Todo lo pendiente: alta, progreso, puesta al día y cartas sin foto. Nunca lanza error. */
+export async function syncAllRewards(me: number): Promise<number> {
+  let given = 0;
+  for (const step of [syncProgressRewards, catchUpRewards, repairBrokenCards]) {
+    try {
+      given += await step(me);
+    } catch (e) {
+      console.warn('[cromos] puesta al día:', e instanceof Error ? e.message : e);
+    }
+  }
+  return given;
+}
+
 /** Monedas por un acierto del quiz (una vez por pregunta y día). */
 export async function rewardQuizAnswer(me: number, questionId: string, coins: number): Promise<void> {
   await db().rpc('grant_reward', {
@@ -132,7 +248,7 @@ export async function rewardQuizCompleted(me: number): Promise<boolean> {
 // ─── Estado, apertura y canje ─────────────────────────────────────────────
 
 export async function getCromosState(me: number): Promise<CromosState> {
-  const newPacks = await syncProgressRewards(me).catch(() => 0);
+  const newPacks = await syncAllRewards(me);
   const [{ data: user }, { data: packs }, { count: totalCards }, { count: redeemed }] = await Promise.all([
     db().from('users').select('kurama_coins').eq('anilist_id', me).maybeSingle(),
     db().from('user_packs').select('id, pack_type, source, created_at').eq('anilist_id', me).is('opened_at', null).order('created_at', { ascending: true }).limit(100),
@@ -179,7 +295,16 @@ async function ensureDefinitions(cands: Candidate[]): Promise<Map<number, Defini
   // La rareza se queda la de la primera vez: una carta no cambia de rareza en tu álbum
   await db().from('card_definitions').upsert(rows, { onConflict: 'anilist_character_id', ignoreDuplicates: true });
   const { data } = await db().from('card_definitions').select(DEF_COLUMNS).in('anilist_character_id', cands.map((c) => c.characterId));
-  return new Map(((data ?? []) as DefinitionRow[]).map((d) => [d.anilist_character_id!, d]));
+  const defs = (data ?? []) as DefinitionRow[];
+  // Una carta guardada sin foto se arregla con la foto que trae AniList ahora
+  for (const d of defs) {
+    if (hasRealImage(d.image_url)) continue;
+    const fresh = cands.find((c) => c.characterId === d.anilist_character_id)?.imageUrl;
+    if (!hasRealImage(fresh)) continue;
+    await db().from('card_definitions').update({ image_url: fresh }).eq('id', d.id);
+    d.image_url = fresh;
+  }
+  return new Map(defs.map((d) => [d.anilist_character_id!, d]));
 }
 
 async function definitionsById(ids: number[]): Promise<Map<number, DefinitionRow>> {
@@ -212,6 +337,11 @@ export async function openPack(me: number, packId: string): Promise<OpenPackResu
     const rarity = rollRarity(type, isLast ? config.guaranteed : null);
     const card = drawCandidate(pool, rarity, used);
     if (!card) break;
+    // La carta asegurada nunca baja de rareza: si AniList no da personajes de
+    // esa rareza ahora (p. ej. límite de peticiones), el sobre no se abre.
+    if (isLast && config.guaranteed && RARITY_RANK[card.rarity] < RARITY_RANK[config.guaranteed]) {
+      return { ok: false, error: 'AniList va lento ahora mismo y no podemos asegurarte la mejor carta. Tu sobre sigue guardado: inténtalo en un rato.' };
+    }
     used.add(card.characterId);
     drawn.push(card);
   }
@@ -262,7 +392,7 @@ export async function getCollection(me: number): Promise<OwnedCard[]> {
     .order('last_obtained_at', { ascending: false })
     .limit(2000);
   return ((data ?? []) as Array<{ copies: number; last_obtained_at: string; card: DefinitionRow | null }>).flatMap((r) =>
-    r.card ? [{ ...toView(r.card), copies: r.copies, obtainedAt: r.last_obtained_at }] : []
+    r.card && hasRealImage(r.card.image_url) ? [{ ...toView(r.card), copies: r.copies, obtainedAt: r.last_obtained_at }] : []
   );
 }
 
@@ -277,7 +407,7 @@ export async function getShowcases(userIds: number[]): Promise<Map<number, CardV
     .in('anilist_id', ids)
     .order('slot', { ascending: true });
   for (const r of (data ?? []) as Array<{ anilist_id: number; card: DefinitionRow | null }>) {
-    if (!r.card) continue;
+    if (!r.card || !hasRealImage(r.card.image_url)) continue;
     out.set(r.anilist_id, [...(out.get(r.anilist_id) ?? []), toView(r.card)]);
   }
   return out;
@@ -292,7 +422,7 @@ export async function setShowcase(me: number, cardIds: number[]): Promise<{ ok: 
 
 /** Resumen para el perfil: vitrina, sobres sin abrir y total de cartas. */
 export async function getProfileCromos(me: number): Promise<{ showcase: CardView[]; unopened: number; totalCards: number }> {
-  await syncProgressRewards(me).catch(() => 0);
+  await syncAllRewards(me);
   const [showcases, { count: unopened }, { count: totalCards }] = await Promise.all([
     getShowcases([me]),
     db().from('user_packs').select('id', { count: 'exact', head: true }).eq('anilist_id', me).is('opened_at', null),

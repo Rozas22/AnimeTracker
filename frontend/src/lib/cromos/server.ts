@@ -2,6 +2,7 @@
 // de Supabase que las dan una sola vez (supabase_migration_cromos.sql).
 // No tocan los puntos de la liga ni del quiz.
 import { randomInt } from 'node:crypto';
+import { trackServerEvent } from '@/lib/telemetry';
 import { createAdminClient } from '@/lib/supabase/server';
 import { getUserAnimeCollectionAction } from '@/lib/anilist/actions';
 import { buildPool, drawCandidate, type Candidate } from './pool';
@@ -232,6 +233,7 @@ export async function openPack(me: number, packId: string): Promise<OpenPackResu
     .filter((d): d is DefinitionRow => !!d)
     .map((d) => ({ ...toView(d), isNew: !owned.has(d.id) }))
     .sort((a, b) => RARITY_RANK[a.rarity] - RARITY_RANK[b.rarity]);
+  void trackServerEvent('content_updated', { actor: me, metadata: { action: 'card_pack_opened', pack_type: type } });
   return { ok: true, type, cards };
 }
 

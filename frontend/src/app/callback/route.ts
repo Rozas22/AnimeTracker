@@ -11,6 +11,7 @@ import { createAdminClient } from '@/lib/supabase/server';
 import { GUEST_COOKIE, claimGuestPlay } from '@/lib/reto/guest';
 import { NO_METRICS_COOKIE, countMetric } from '@/lib/metrics/server';
 import { ADMIN_ANILIST_ID } from '@/lib/session-verify';
+import { trackServerEvent } from '@/lib/telemetry';
 
 interface TokenResponse {
   access_token?: string;
@@ -100,6 +101,7 @@ export async function GET(request: Request): Promise<NextResponse> {
     const guestCookie = cookieStore.get(GUEST_COOKIE)?.value;
     const guest = guestCookie ? await claimGuestPlay(guestCookie, viewer.id) : null;
     const guestDone = guest?.done ?? false;
+    if (isNewUser) void trackServerEvent('signup', { actor: viewer.id, metadata: { after_guest_play: Boolean(guest?.claimed) } });
     if (guest?.claimed) {
       await countMetric('guest_saved', 'all', viewer.id);
       if (isNewUser) await countMetric('signup_after_play', 'all', viewer.id);

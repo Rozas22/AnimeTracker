@@ -5,6 +5,7 @@ import { getVerifiedAniListId } from '@/lib/session-server';
 import type { QuizRow } from '@/types/database';
 import { rewardQuizAnswer, rewardQuizCompleted } from '@/lib/cromos/server';
 import { COINS_PER_CORRECT_ANSWER } from '@/lib/cromos/rarity';
+import { trackServerEvent } from '@/lib/telemetry';
 
 /**
  * Pregunta de Quiz pública enviada al navegador SIN `correct_answer` (Anti-Cheat).
@@ -287,7 +288,11 @@ export async function submitQuizAnswerAction(params: {
         .gte('answered_at' as never, startOfUTCDay() as never);
       if ((count ?? 0) >= 5) {
         const today = await getDailyQuizQuestionsAction();
-        if (today.questions.length > 0 && today.nextIndex >= today.questions.length) cardPack = await rewardQuizCompleted(anilistUserId);
+        if (today.questions.length > 0 && today.nextIndex >= today.questions.length) {
+          cardPack = await rewardQuizCompleted(anilistUserId);
+          // rewardQuizCompleted solo da true la primera vez del día: un evento por quiz terminado
+          if (cardPack) void trackServerEvent('content_updated', { actor: anilistUserId, metadata: { action: 'trivia_completed', correct: today.correctToday, total: today.questions.length } });
+        }
       }
     } catch (e) {
       console.warn('[quiz] cromos:', e instanceof Error ? e.message : e);

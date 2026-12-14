@@ -64,6 +64,7 @@ export default function PrivacidadPage(): React.JSX.Element {
             <li><b className="text-white">Cuenta de AniList:</b> identificador, nombre de usuario, avatar y el permiso de acceso que autorizas al entrar.</li>
             <li><b className="text-white">Actividad en la web:</b> nivel, puntos, trofeos, marco elegido, respuestas del quiz, partidas del reto y visibilidad del perfil.</li>
             <li><b className="text-white">Partida sin cuenta:</b> respuestas y puntuación del reto con un identificador anónimo. Se borra a los pocos días, salvo que la guardes en tu cuenta.</li>
+            <li><b className="text-white">Estadísticas de uso:</b> páginas visitadas y acciones (por ejemplo, terminar el quiz) sin tu nombre ni tu cuenta. Para no contar dos veces la misma visita se usa un identificador aleatorio que se borra al cerrar la pestaña (no es una cookie).</li>
             <li><b className="text-white">Ligas privadas:</b> nombre de la liga, miembros y puntos del reto.</li>
             <li><b className="text-white">Tu lista de anime:</b> se consulta en AniList, y tus cambios de progreso se guardan allí.</li>
             <li><b className="text-white">Notificaciones:</b> si las activas, guardamos los datos técnicos para enviarte avisos a ese dispositivo.</li>

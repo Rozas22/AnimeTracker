@@ -3,6 +3,7 @@ import { createAdminClient } from '@/lib/supabase/server';
 import { ensureChallenge } from './challenge-store';
 import type { FullRound } from './generate';
 import { countMetric } from '@/lib/metrics/server';
+import { trackServerEvent } from '@/lib/telemetry';
 import { addLeaguePoints } from './league';
 import { challengeNumber } from './share';
 import {
@@ -115,7 +116,9 @@ async function commitRound(play: PlayRow, rounds: FullRound[], result: RoundResu
   const saved = (data?.[0] as PlayRow) ?? null;
 
   if (saved && finished) {
-    await countMetric('game_finished', saved.guest_hash || saved.source === 'guest' ? 'guest' : 'account');
+    const guest = Boolean(saved.guest_hash) || saved.source === 'guest';
+    await countMetric('game_finished', guest ? 'guest' : 'account');
+    void trackServerEvent('content_updated', { actor: player.kind === 'account' ? player.id : undefined, metadata: { action: 'reto_completed', score, guest } });
     return grantLeaguePoints(saved);
   }
   return saved;

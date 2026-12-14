@@ -21,7 +21,8 @@ export type MetricEvent =
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const db = (): any => createAdminClient();
 
-async function isExcluded(actor?: number): Promise<boolean> {
+/** Cuenta o navegador del administrador: no cuenta en ninguna métrica. */
+export async function isExcluded(actor?: number): Promise<boolean> {
   if (actor === ADMIN_ANILIST_ID) return true;
   if (cookies().get(NO_METRICS_COOKIE)?.value === '1') return true;
   return actor === undefined && (await getVerifiedAniListId()) === ADMIN_ANILIST_ID;

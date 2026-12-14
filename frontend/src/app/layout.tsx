@@ -3,6 +3,7 @@ import type { Metadata, Viewport } from 'next';
 import '@fontsource-variable/lexend';
 import { cookies } from 'next/headers';
 import { NavigationShell } from '@/components/layout/NavigationShell';
+import { TelemetryTracker } from '@/components/TelemetryTracker';
 import { SESSION_COOKIES } from '@/lib/session';
 import './globals.css';
 
@@ -86,6 +87,7 @@ export default function RootLayout({ children }: Readonly<RootLayoutProps>): Rea
         >
           {children}
         </NavigationShell>
+        <TelemetryTracker />
       </body>
     </html>
   );

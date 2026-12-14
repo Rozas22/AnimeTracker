@@ -6,6 +6,7 @@ import { cookies } from 'next/headers';
 import { createClient, createAdminClient } from '@/lib/supabase/server';
 import { getVerifiedAniListId } from '@/lib/session-server';
 import { afterProgressSaved } from '@/lib/cromos/server';
+import { trackServerEvent } from '@/lib/telemetry';
 import { calculateLevel, resolveUnifiedUserLevel, isFrameUnlocked, type FrameType } from '@/lib/league';
 import { fetchPublicAniListUserById } from '@/lib/auth';
 import { MEDIA_CORE_FRAGMENT } from './fragments';
@@ -416,6 +417,7 @@ export async function saveAnimeProgressAction(
 
   // 4. Cromos: sobres por progreso y por completar (no cambia los puntos)
   if (verifiedId) await afterProgressSaved(verifiedId, input.status === 'COMPLETED' ? [input.mediaId] : []);
+  if (verifiedId) void trackServerEvent('content_updated', { actor: verifiedId, metadata: { action: 'anime_list_updated', status: input.status } });
 
   return {
     data: {
@@ -492,6 +494,7 @@ export async function completeSeasonsAction(
 
   // Cromos: sobres por progreso y por las temporadas completadas
   if (saved.length) await afterProgressSaved(verifiedId, saved);
+  if (saved.length) void trackServerEvent('content_updated', { actor: verifiedId, metadata: { action: 'seasons_completed', count: saved.length } });
 
   return { saved, failed };
 }
@@ -526,6 +529,7 @@ export async function planSeasonsAction(mediaIds: number[]): Promise<{ saved: nu
     }
     saved.push(mediaId);
   }
+  if (saved.length) void trackServerEvent('content_updated', { actor: verifiedId, metadata: { action: 'seasons_planned', count: saved.length } });
   return { saved, failed };
 }
 

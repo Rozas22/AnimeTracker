@@ -7,7 +7,8 @@ import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { RARITY_STYLES } from '@/lib/cromos/rarity';
 import { SEASON_STYLES } from '@/lib/cromos/champion';
-import type { CardView } from '@/lib/cromos/types';
+import type { CardView, OwnedCard, RecycleResult } from '@/lib/cromos/types';
+import { RecycleOne } from './RecycleDialog';
 import { HoloCard } from './HoloCard';
 
 export type LightboxCard = CardView & { copies?: number; obtainedAt?: string };
@@ -22,7 +23,20 @@ const fmtDate = (iso?: string): string | null => {
  * Cromo en grande. Se cierra tocando fuera, con la X o con Escape; las
  * flechas (o ← →) pasan a la carta de al lado si se abrió desde una lista.
  */
-export function CardLightbox({ cards, index, onIndex, onClose }: { cards: LightboxCard[]; index: number | null; onIndex: (i: number) => void; onClose: () => void }): React.JSX.Element | null {
+export function CardLightbox({
+  cards,
+  index,
+  onIndex,
+  onClose,
+  onRecycled,
+}: {
+  cards: LightboxCard[];
+  index: number | null;
+  onIndex: (i: number) => void;
+  onClose: () => void;
+  /** Si se pasa, las cartas con copias repetidas se pueden reciclar desde aquí (álbum) */
+  onRecycled?: (cardId: number, res: RecycleResult) => void;
+}): React.JSX.Element | null {
   const reduce = useReducedMotion();
   const closeRef = useRef<HTMLButtonElement>(null);
   const open = index !== null && !!cards[index];
@@ -125,6 +139,9 @@ export function CardLightbox({ cards, index, onIndex, onClose }: { cards: Lightb
               {card.copies ? <span className="text-slate-300">{card.copies === 1 ? '1 copia' : `${card.copies} copias`}</span> : null}
               {date && <span className="text-slate-400">· desde el {date}</span>}
             </p>
+            {onRecycled && card.copies && card.copies > 1 && card.kind === 'character' && card.obtainedAt ? (
+              <RecycleOne card={card as OwnedCard} onDone={onRecycled} />
+            ) : null}
             {cards.length > 1 && (
               // En el móvil las flechas van aquí abajo para no tapar la carta
               <div className="mt-2 flex items-center justify-center gap-3">

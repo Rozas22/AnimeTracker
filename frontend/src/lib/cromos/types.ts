@@ -53,3 +53,16 @@ export interface OpenPackResult {
   type?: PackType;
   cards?: Array<CardView & { isNew: boolean }>;
 }
+
+export interface RecycleResult {
+  ok: boolean;
+  error?: string;
+  /** Monedas ganadas en esta operación */
+  gained?: number;
+  /** Saldo final de monedas */
+  coins?: number;
+  /** Copias recicladas */
+  recycled?: number;
+  /** Copias que quedan de la carta (reciclaje de una sola carta) */
+  copiesLeft?: number;
+}

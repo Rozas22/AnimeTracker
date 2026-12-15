@@ -3,9 +3,9 @@
 // Acciones de cromos para el navegador. La identidad sale siempre de la
 // sesión verificada: el navegador nunca dice quién es ni qué carta le toca.
 import { getVerifiedAniListId } from '@/lib/session-server';
-import { getCollection, getCromosState, openPack, redeemPack, setShowcase } from './server';
+import { getCollection, getCromosState, openPack, recycleAllDuplicates, recycleDuplicates, redeemPack, setShowcase } from './server';
 import type { PackType } from './rarity';
-import type { CromosState, OpenPackResult, OwnedCard } from './types';
+import type { CromosState, OpenPackResult, OwnedCard, RecycleResult } from './types';
 
 const NOT_LOGGED = 'Entra con tu cuenta para ver tus cromos.';
 
@@ -40,4 +40,22 @@ export async function setShowcaseAction(cardIds: number[]): Promise<{ ok: boolea
   const me = await getVerifiedAniListId();
   if (!me) return { ok: false, error: NOT_LOGGED };
   return setShowcase(me, Array.isArray(cardIds) ? cardIds : []);
+}
+
+/**
+ * Recicla copias repetidas por Monedas Kurama. Con cardId, solo esa carta
+ * (count copias); sin cardId, todas las repetidas. requestId lo genera el
+ * navegador una vez por confirmación: repetir la petición no paga dos veces.
+ */
+export async function recycleDuplicatesAction(input: { requestId: string; cardId?: number; count?: number }): Promise<RecycleResult> {
+  const me = await getVerifiedAniListId();
+  if (!me) return { ok: false, error: NOT_LOGGED };
+  try {
+    return input?.cardId !== undefined
+      ? await recycleDuplicates(me, Number(input.cardId), Number(input.count), String(input.requestId ?? ''))
+      : await recycleAllDuplicates(me, String(input?.requestId ?? ''));
+  } catch (e) {
+    console.warn('[cromos] reciclar:', e instanceof Error ? e.message : e);
+    return { ok: false, error: 'No se pudo reciclar. Tus cartas siguen igual.' };
+  }
 }

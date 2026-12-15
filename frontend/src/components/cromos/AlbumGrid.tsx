@@ -1,11 +1,12 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { Check, Pin } from 'lucide-react';
+import { Check, Pin, Recycle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { setShowcaseAction } from '@/lib/cromos/actions';
 import { RARITIES, RARITY_RANK, RARITY_STYLES, SHOWCASE_SLOTS, type Rarity } from '@/lib/cromos/rarity';
-import type { OwnedCard } from '@/lib/cromos/types';
+import type { OwnedCard, RecycleResult } from '@/lib/cromos/types';
+import { RecycleAllDialog, duplicatesOf } from './RecycleDialog';
 import { HoloCard } from './HoloCard';
 import { CardLightbox } from './CardLightbox';
 import { ShowcaseGallery } from './ShowcaseGallery';
@@ -16,7 +17,16 @@ type Sort = 'recent' | 'rarity' | 'name';
  * Álbum: tus cartas filtrables por rareza y anime, y la vitrina (hasta 3
  * cartas que se ven en tu perfil y en el ranking de la Arena).
  */
-export function AlbumGrid({ cards, initialShowcase }: { cards: OwnedCard[]; initialShowcase: number[] }): React.JSX.Element {
+export function AlbumGrid({
+  cards,
+  initialShowcase,
+  onCardsChange,
+}: {
+  cards: OwnedCard[];
+  initialShowcase: number[];
+  /** Tras reciclar: cartas con las copias nuevas y saldo de monedas */
+  onCardsChange?: (cards: OwnedCard[], coins?: number) => void;
+}): React.JSX.Element {
   const [rarity, setRarity] = useState<Rarity | 'all'>('all');
   const [anime, setAnime] = useState<string>('all');
   const [sort, setSort] = useState<Sort>('recent');
@@ -27,6 +37,19 @@ export function AlbumGrid({ cards, initialShowcase }: { cards: OwnedCard[]; init
   const [draft, setDraft] = useState<number[]>(initialShowcase);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [recycling, setRecycling] = useState(false);
+  const dupCount = useMemo(() => duplicatesOf(cards).reduce((s, d) => s + d.extra, 0), [cards]);
+
+  const recycledAll = (res: RecycleResult): void => {
+    setRecycling(false);
+    onCardsChange?.(cards.map((c) => (c.kind === 'character' && c.copies > 1 ? { ...c, copies: 1 } : c)), res.coins);
+    if (res.gained) setMessage(`Has reciclado ${res.recycled === 1 ? '1 copia' : `${res.recycled} copias`} y ganado ${res.gained} monedas.`);
+  };
+
+  const recycledOne = (cardId: number, res: RecycleResult): void => {
+    onCardsChange?.(cards.map((c) => (c.id === cardId && typeof res.copiesLeft === 'number' ? { ...c, copies: res.copiesLeft } : c)), res.coins);
+    setMessage(res.gained ? `+${res.gained} monedas por reciclar ${res.recycled === 1 ? '1 copia' : `${res.recycled} copias`}.` : null);
+  };
 
   const animes = useMemo(() => {
     const map = new Map<string, number>();
@@ -129,6 +152,23 @@ export function AlbumGrid({ cards, initialShowcase }: { cards: OwnedCard[]; init
         )}
       </section>
 
+      {dupCount > 0 && !editing && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-card p-4">
+          <p className="text-sm text-slate-300">
+            Tienes <strong className="text-white">{dupCount === 1 ? '1 copia repetida' : `${dupCount} copias repetidas`}</strong>. Recíclalas por Monedas Kurama.
+          </p>
+          <button
+            type="button"
+            onClick={() => setRecycling(true)}
+            className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-white/[0.08] px-4 text-xs font-bold text-white hover:bg-white/[0.14]"
+          >
+            <Recycle className="h-4 w-4 text-kurama" aria-hidden="true" />
+            Reciclar repetidas
+          </button>
+        </div>
+      )}
+      {recycling && <RecycleAllDialog cards={cards} onClose={() => setRecycling(false)} onDone={recycledAll} />}
+
       <div className="space-y-3">
         <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1" role="group" aria-label="Filtrar por rareza">
           <button
@@ -201,7 +241,7 @@ export function AlbumGrid({ cards, initialShowcase }: { cards: OwnedCard[]; init
         })}
       </div>
       {visible.length === 0 && <p className="text-sm text-slate-400">No hay cartas con ese filtro.</p>}
-      <CardLightbox cards={visible} index={zoom} onIndex={setZoom} onClose={() => setZoom(null)} />
+      <CardLightbox cards={visible} index={zoom} onIndex={setZoom} onClose={() => setZoom(null)} onRecycled={onCardsChange ? recycledOne : undefined} />
     </div>
   );
 }

@@ -102,3 +102,10 @@ export const LEVEL_TIER = 10;
 export const MAX_REDEEMS_PER_DAY = 3;
 /** Cartas que caben en la vitrina. */
 export const SHOWCASE_SLOTS = 3;
+
+/**
+ * Monedas por cada copia repetida que se recicla. Deben coincidir con
+ * public.recycle_value() en la base de datos, que es la que paga.
+ * Un sobre estándar cuesta 100: reciclar nunca da más que abrir.
+ */
+export const RECYCLE_VALUES: Record<Rarity, number> = { common: 5, rare: 15, epic: 40, mythic: 120 };

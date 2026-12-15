@@ -10,7 +10,7 @@ import { grantChampionPrize } from './podium';
 import { COINS_PER_CORRECT_ANSWER, COINS_PER_RETO, LEVEL_TIER, MAX_REDEEMS_PER_DAY, PACKS, RARITIES, RARITY_RANK, SHOWCASE_SLOTS, type PackType, type Rarity } from './rarity';
 import { parseEdition } from './champion';
 import { refreshOwnedChampionCards } from './champion-server';
-import type { CardView, CromosState, OpenPackResult, OwnedCard, PackView } from './types';
+import type { CardView, CromosState, OpenPackResult, OwnedCard, PackView, RecycleResult } from './types';
 
 /* Las tablas de cromos no están en los tipos generados de Supabase */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -433,4 +433,55 @@ export async function getProfileCromos(me: number): Promise<{ showcase: CardView
     db().from('user_cards').select('card_id', { count: 'exact', head: true }).eq('anilist_id', me),
   ]);
   return { showcase: showcases.get(me) ?? [], unopened: unopened ?? 0, totalCards: totalCards ?? 0 };
+}
+
+// ─── Reciclar repetidas ───────────────────────────────────────────────────
+// Lo hace todo la base de datos en una transacción (recycle_duplicates /
+// recycle_all_duplicates): comprueba que te queda 1 copia, bloquea las
+// exclusivas y apunta la operación en reward_grants con una clave única, así
+// que un doble clic o un reintento con el mismo requestId nunca paga dos veces.
+
+const RECYCLE_ERRORS: Record<string, string> = {
+  not_enough: 'Siempre te quedas con al menos 1 copia de cada carta.',
+  blocked: 'Las cartas exclusivas de campeón no se pueden reciclar.',
+  nothing: 'No tienes cartas repetidas que reciclar.',
+  invalid: 'No se pudo reciclar esa carta.',
+};
+
+type RecycleRow = { status?: string; gained?: number; coins?: number; recycled?: number; copies?: number };
+
+function toRecycleResult(row: RecycleRow | null): RecycleResult {
+  const status = row?.status ?? 'invalid';
+  if (status === 'ok') return { ok: true, gained: row?.gained ?? 0, coins: row?.coins, recycled: row?.recycled ?? 0, copiesLeft: row?.copies };
+  // La misma petición ya se cobró: no es un error, solo no se paga otra vez
+  if (status === 'already') return { ok: true, gained: 0, coins: row?.coins, recycled: 0 };
+  return { ok: false, error: RECYCLE_ERRORS[status] ?? RECYCLE_ERRORS.invalid };
+}
+
+const recycleKey = (requestId: string): string | null => {
+  const id = String(requestId ?? '').toLowerCase();
+  return UUID_RE.test(id) ? `reciclaje:${id}` : null;
+};
+
+export async function recycleDuplicates(me: number, cardId: number, count: number, requestId: string): Promise<RecycleResult> {
+  const key = recycleKey(requestId);
+  const n = Math.floor(Number(count));
+  if (!key || !Number.isSafeInteger(cardId) || cardId <= 0 || !(n >= 1 && n <= 999)) return { ok: false, error: RECYCLE_ERRORS.invalid };
+  const { data, error } = await db().rpc('recycle_duplicates', { p_user: me, p_card: cardId, p_count: n, p_key: key });
+  if (error) {
+    console.warn('[cromos] reciclar:', error.message);
+    return { ok: false, error: 'No se pudo reciclar. Tus cartas siguen igual.' };
+  }
+  return toRecycleResult(data as RecycleRow);
+}
+
+export async function recycleAllDuplicates(me: number, requestId: string): Promise<RecycleResult> {
+  const key = recycleKey(requestId);
+  if (!key) return { ok: false, error: RECYCLE_ERRORS.invalid };
+  const { data, error } = await db().rpc('recycle_all_duplicates', { p_user: me, p_key: key });
+  if (error) {
+    console.warn('[cromos] reciclar todas:', error.message);
+    return { ok: false, error: 'No se pudo reciclar. Tus cartas siguen igual.' };
+  }
+  return toRecycleResult(data as RecycleRow);
 }

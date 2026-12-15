@@ -51,3 +51,139 @@ notify pgrst, 'reload schema';
 
 -- Comprobación (opcional): deberían salir tus meses con su nombre y edición
 -- select id, slug, name, edition from public.card_definitions where slug like 'campeon-%' order by slug;
+
+
+-- ════════════════════════════════════════════════════════════════════════════
+-- Cromos v3 · Fase 2: reciclar cromos repetidos por Monedas Kurama
+--
+-- Valores: común 5 · rara 15 · épica 40 · mítica 120 monedas por copia.
+-- (Un sobre estándar cuesta 100: reciclar nunca da más que abrir.)
+-- · Siempre te quedas al menos con 1 copia de cada carta.
+-- · Las cartas exclusivas (Campeón Mensual) no se pueden reciclar.
+-- · Cada reciclaje se apunta en reward_grants con su clave (p_key): si la
+--   misma petición llega dos veces (doble clic, reintento), no paga dos veces.
+-- · Todo ocurre en una sola transacción con el mismo cerrojo por usuario que
+--   grant_reward, así que no se mezcla con abrir o canjear sobres a la vez.
+-- · No toca monthly_quiz_points ni nada de la liga.
+-- ════════════════════════════════════════════════════════════════════════════
+
+create or replace function public.recycle_value(p_rarity text)
+returns integer
+language sql
+immutable
+set search_path = ''
+as $$
+  select case p_rarity when 'common' then 5 when 'rare' then 15 when 'epic' then 40 when 'mythic' then 120 else 0 end;
+$$;
+
+-- Recicla p_count copias de UNA carta. Devuelve jsonb con status:
+--   ok | already (esa clave ya se usó) | not_enough (te quedarías sin ella)
+--   | blocked (carta exclusiva) | invalid
+create or replace function public.recycle_duplicates(p_user bigint, p_card bigint, p_count integer, p_key text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_kind   text;
+  v_rarity text;
+  v_copies integer;
+  v_gain   integer;
+  v_coins  integer;
+begin
+  if p_user is null or p_card is null or p_count is null or p_count < 1 or p_count > 999
+     or p_key is null or p_key !~ '^reciclaje:[0-9a-f-]{36}(:[0-9]+)?$' then
+    return jsonb_build_object('status', 'invalid');
+  end if;
+  perform pg_advisory_xact_lock(hashtextextended('cromos-' || p_user, 0));
+
+  if exists (select 1 from public.reward_grants where anilist_id = p_user and reward_key = p_key) then
+    select kurama_coins into v_coins from public.users where anilist_id = p_user;
+    return jsonb_build_object('status', 'already', 'coins', v_coins);
+  end if;
+
+  select kind, rarity into v_kind, v_rarity from public.card_definitions where id = p_card;
+  if v_kind is null then
+    return jsonb_build_object('status', 'invalid');
+  end if;
+  if v_kind <> 'character' then
+    return jsonb_build_object('status', 'blocked');
+  end if;
+
+  select copies into v_copies from public.user_cards where anilist_id = p_user and card_id = p_card for update;
+  if v_copies is null or v_copies - p_count < 1 then
+    return jsonb_build_object('status', 'not_enough', 'copies', coalesce(v_copies, 0));
+  end if;
+
+  v_gain := public.recycle_value(v_rarity) * p_count;
+  update public.user_cards set copies = copies - p_count where anilist_id = p_user and card_id = p_card;
+  -- La vitrina no se toca: la carta sigue siendo tuya (te queda al menos 1)
+  insert into public.reward_grants (anilist_id, reward_key, source, pack_type, packs, coins)
+  values (p_user, p_key, 'reciclaje', null, 0, v_gain);
+  update public.users set kurama_coins = kurama_coins + v_gain where anilist_id = p_user
+  returning kurama_coins into v_coins;
+
+  return jsonb_build_object('status', 'ok', 'recycled', p_count, 'gained', v_gain, 'copies', v_copies - p_count, 'coins', v_coins);
+end;
+$$;
+
+-- Recicla TODAS las repetidas de golpe (deja 1 copia de cada carta normal).
+-- Misma idea: una transacción, una clave, nunca paga dos veces.
+create or replace function public.recycle_all_duplicates(p_user bigint, p_key text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_cards  integer;
+  v_copies integer;
+  v_gain   integer;
+  v_coins  integer;
+begin
+  if p_user is null or p_key is null or p_key !~ '^reciclaje:[0-9a-f-]{36}$' then
+    return jsonb_build_object('status', 'invalid');
+  end if;
+  perform pg_advisory_xact_lock(hashtextextended('cromos-' || p_user, 0));
+
+  if exists (select 1 from public.reward_grants where anilist_id = p_user and reward_key = p_key) then
+    select kurama_coins into v_coins from public.users where anilist_id = p_user;
+    return jsonb_build_object('status', 'already', 'coins', v_coins);
+  end if;
+
+  with dup as (
+    select uc.card_id, uc.copies - 1 as extra, public.recycle_value(d.rarity) as value
+      from public.user_cards uc
+      join public.card_definitions d on d.id = uc.card_id
+     where uc.anilist_id = p_user and uc.copies > 1 and d.kind = 'character'
+       for update of uc
+  ), upd as (
+    update public.user_cards uc set copies = 1
+      from dup where uc.anilist_id = p_user and uc.card_id = dup.card_id
+    returning dup.extra, dup.value
+  )
+  select count(*), coalesce(sum(extra), 0), coalesce(sum(extra * value), 0) into v_cards, v_copies, v_gain from upd;
+
+  if v_copies = 0 then
+    return jsonb_build_object('status', 'nothing');
+  end if;
+
+  insert into public.reward_grants (anilist_id, reward_key, source, pack_type, packs, coins)
+  values (p_user, p_key, 'reciclaje', null, 0, v_gain);
+  update public.users set kurama_coins = kurama_coins + v_gain where anilist_id = p_user
+  returning kurama_coins into v_coins;
+
+  return jsonb_build_object('status', 'ok', 'cards', v_cards, 'recycled', v_copies, 'gained', v_gain, 'coins', v_coins);
+end;
+$$;
+
+-- Solo el servidor (service role) puede llamarlas
+revoke all on function public.recycle_value(text) from public, anon, authenticated;
+revoke all on function public.recycle_duplicates(bigint, bigint, integer, text) from public, anon, authenticated;
+revoke all on function public.recycle_all_duplicates(bigint, text) from public, anon, authenticated;
+grant execute on function public.recycle_value(text) to service_role;
+grant execute on function public.recycle_duplicates(bigint, bigint, integer, text) to service_role;
+grant execute on function public.recycle_all_duplicates(bigint, text) to service_role;
+
+notify pgrst, 'reload schema';

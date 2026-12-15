@@ -232,7 +232,14 @@ export function CromosHome({ initialState, initialCollection, initialShowcase, i
           </section>
         </div>
       ) : (
-        <AlbumGrid cards={collection} initialShowcase={initialShowcase} />
+        <AlbumGrid
+          cards={collection}
+          initialShowcase={initialShowcase}
+          onCardsChange={(next, coins) => {
+            setCollection(next);
+            if (typeof coins === 'number') setState((st) => ({ ...st, coins }));
+          }}
+        />
       )}
 
       {opening && (

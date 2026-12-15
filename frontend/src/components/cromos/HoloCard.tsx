@@ -6,6 +6,7 @@ import { Coins, Crown, Flower2, Leaf, Snowflake, Sparkles, Star, Sun, Zap } from
 import { cn } from '@/lib/utils';
 import { LEVEL_NAMES, RARITY_STYLES, cardPower, cardTribute } from '@/lib/cromos/rarity';
 import { cardLook } from '@/lib/cromos/card-look';
+import { cardArt, type ArtMode } from '@/lib/cromos/card-art';
 import { MONTH_NAMES, MONTH_SHORT, SEASON_STYLES } from '@/lib/cromos/champion';
 import type { AnimeSeason, CardView } from '@/lib/cromos/types';
 import { CardFrameOrnaments } from './CardFrameOrnaments';
@@ -36,6 +37,10 @@ export interface HoloCardProps {
   tapFx?: boolean;
   /** En el escaparate: se eleva al pasar el ratón */
   showcase?: boolean;
+  /** Acaba de subir de nivel: el aspecto nuevo entra por capas (marco, adornos, sello) */
+  reveal?: boolean;
+  /** Qué ilustración enseña: según el nivel (auto), la del catálogo o la épica (pruebas de admin) */
+  artMode?: ArtMode;
   className?: string;
 }
 
@@ -51,7 +56,7 @@ const IMAGE_SIZES = { sm: '120px', md: '170px', lg: '260px', xl: '(max-width: 64
  * Carta coleccionable: marco por rareza y brillo holográfico que sigue al
  * ratón o al dedo. Las épicas y míticas brillan más y llevan destellos.
  */
-export function HoloCard({ card, copies, isNew, size = 'md', flat = false, onClick, selected, touchTilt = false, levelMotion = false, tapFx = false, showcase = false, className }: HoloCardProps): React.JSX.Element {
+export function HoloCard({ card, copies, isNew, size = 'md', flat = false, onClick, selected, touchTilt = false, levelMotion = false, tapFx = false, showcase = false, reveal = false, artMode = 'auto', className }: HoloCardProps): React.JSX.Element {
   const ref = useRef<HTMLDivElement>(null);
   const frame = useRef<number | null>(null);
   const style = RARITY_STYLES[card.rarity];
@@ -65,6 +70,11 @@ export function HoloCard({ card, copies, isNew, size = 'md', flat = false, onCli
   // Nivel de la copia (solo cartas de personaje): 2 pulida · 3 brillante · 4 radiante · 5 maestría
   const level = card.kind === 'character' ? Math.min(5, Math.max(1, Math.trunc(card.level ?? 1))) : 1;
   const awakened = level >= 5;
+  // Ilustración: la épica si toca y existe; si no carga, vuelve a la del catálogo
+  const art = cardArt({ ...card, level }, artMode);
+  const [brokenArt, setBrokenArt] = useState<string | null>(null);
+  const artSrc = art.epic && brokenArt === art.src ? art.fallback : art.src;
+  const epicArt = art.epic && artSrc === art.src;
   // Silueta, marco, sello y toque del nivel (card-look.ts)
   const look = cardLook(level);
   const holo = flat ? 0 : level >= 3 ? Math.max(style.holo, 0.6) : style.holo;
@@ -127,10 +137,12 @@ export function HoloCard({ card, copies, isNew, size = 'md', flat = false, onCli
       const ay = dist > 0.04 ? (dx / dist).toFixed(3) : '0';
       const deg = dist > 0.04 ? tilt * Math.min(1, dist * 2.2) : 0;
       el.animate(
+        // Rebote de muelle: se hunde, se pasa al otro lado y se asienta
         [
           { rotate: `${ax} ${ay} 0 0deg`, scale: '1' },
-          { rotate: `${ax} ${ay} 0 ${deg}deg`, scale: String(1 - squash), offset: 0.28 },
-          { rotate: `${ax} ${ay} 0 ${-deg * 0.35}deg`, scale: String(1 + squash * 0.6), offset: 0.62 },
+          { rotate: `${ax} ${ay} 0 ${deg}deg`, scale: String(1 - squash), offset: 0.22 },
+          { rotate: `${ax} ${ay} 0 ${-deg * 0.5}deg`, scale: String(1 + squash * 0.7), offset: 0.48 },
+          { rotate: `${ax} ${ay} 0 ${deg * 0.2}deg`, scale: String(1 - squash * 0.2), offset: 0.72 },
           { rotate: `${ax} ${ay} 0 0deg`, scale: '1' },
         ],
         { duration, easing: 'cubic-bezier(0.25, 0.9, 0.3, 1)' }
@@ -165,6 +177,8 @@ export function HoloCard({ card, copies, isNew, size = 'md', flat = false, onCli
         data-level={level > 1 ? level : undefined}
         data-shape={level > 1 ? 'true' : undefined}
         data-motion={levelMotion && !flat ? 'true' : undefined}
+        data-reveal={reveal ? 'true' : undefined}
+        data-art={epicArt ? 'epic' : undefined}
         className={cn('holo-card relative aspect-[5/7] w-full rounded-[14px]', flat && 'pointer-events-auto')}
         style={
           {
@@ -187,6 +201,10 @@ export function HoloCard({ card, copies, isNew, size = 'md', flat = false, onCli
       >
         {level >= 3 && <span aria-hidden="true" className="card-aura pointer-events-none absolute -inset-[6px] rounded-[18px]" />}
         <span aria-hidden="true" className="holo-frame absolute inset-0 rounded-[14px]" />
+        {/* Destello del borde al tocar: debajo del interior, solo se ve en el marco */}
+        {taps.map((t) => (
+          <span key={`edge-${t.id}`} aria-hidden="true" className="tapfx-edge" />
+        ))}
         <Tag
           type={onClick ? 'button' : undefined}
           onClick={onClick}
@@ -195,14 +213,17 @@ export function HoloCard({ card, copies, isNew, size = 'md', flat = false, onCli
           className="holo-inner relative flex h-full w-full flex-col overflow-hidden rounded-[11px] bg-[#11141b] text-left"
         >
           <span className={cn('holo-art block overflow-hidden', awakened ? 'absolute inset-0' : 'relative flex-1')}>
-            {card.imageUrl ? (
+            {artSrc ? (
               <Image
-                src={card.imageUrl}
+                key={artSrc}
+                src={artSrc}
                 alt=""
                 fill
                 sizes={IMAGE_SIZES[size]}
                 className="object-cover"
-                unoptimized={card.imageUrl.startsWith('http')}
+                style={{ objectPosition: art.focus }}
+                unoptimized={artSrc.startsWith('http')}
+                onError={art.epic && artSrc === art.src ? () => setBrokenArt(art.src) : undefined}
               />
             ) : (
               <span className="flex h-full items-center justify-center text-muted-foreground">
@@ -293,7 +314,7 @@ export function HoloCard({ card, copies, isNew, size = 'md', flat = false, onCli
             ) : null}
           </span>
           <span
-            className={cn('holo-footer block border-t px-2 py-1.5', awakened && 'relative mt-auto border-transparent bg-gradient-to-t from-black/95 via-black/80 to-black/40 pt-3', awakened && !small && 'pb-3.5')}
+            className={cn('holo-footer block border-t px-2 py-1.5', awakened && 'relative mt-auto border-transparent bg-gradient-to-t from-black/85 via-black/45 to-transparent pt-8', awakened && !small && 'pb-3.5')}
             style={awakened ? undefined : { borderColor: `${frameColor}55` }}
           >
             <span className={cn('block truncate font-display font-bold text-white', size === 'sm' ? 'text-[11px]' : size === 'xl' ? 'text-base' : 'text-[13px]')}>

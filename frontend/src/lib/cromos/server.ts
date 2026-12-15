@@ -36,6 +36,7 @@ export interface DefinitionRow {
 export const toView = (d: DefinitionRow): CardView => ({
   id: d.id,
   name: d.name,
+  characterId: d.anilist_character_id,
   imageUrl: d.image_url,
   animeId: d.anime_id,
   animeTitle: d.anime_title,

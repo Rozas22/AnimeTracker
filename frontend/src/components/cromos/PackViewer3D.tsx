@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { motion, useMotionValue, useReducedMotion, useSpring, useTransform, type MotionValue } from 'framer-motion';
 import { cn } from '@/lib/utils';
 import { PACKS, type PackType } from '@/lib/cromos/rarity';
+import { checkModel, loadModelViewer } from '@/lib/cromos/model-viewer';
 
 /* <model-viewer> es un web component: se declara para TypeScript */
 declare global {
@@ -29,35 +30,6 @@ declare global {
       };
     }
   }
-}
-
-let loader: Promise<boolean> | null = null;
-/** Carga model-viewer solo cuando hace falta (y el descompresor desde este dominio). */
-function loadModelViewer(): Promise<boolean> {
-  if (!loader) {
-    loader = import('@google/model-viewer')
-      .then((mod) => {
-        const MV = (mod as unknown as { ModelViewerElement?: { dracoDecoderLocation: string } }).ModelViewerElement;
-        if (MV) MV.dracoDecoderLocation = '/decoders/draco/';
-        return true;
-      })
-      .catch(() => false);
-  }
-  return loader;
-}
-
-/** Comprueba si el .glb está subido antes de pedir el visor (sin él no se carga nada). */
-const modelExists = new Map<string, Promise<boolean>>();
-function checkModel(src: string): Promise<boolean> {
-  if (!modelExists.has(src)) {
-    modelExists.set(
-      src,
-      fetch(src, { method: 'HEAD' })
-        .then((r) => r.ok && !String(r.headers.get('content-type') ?? '').includes('text/html'))
-        .catch(() => false)
-    );
-  }
-  return modelExists.get(src)!;
 }
 
 export interface PackViewer3DProps {

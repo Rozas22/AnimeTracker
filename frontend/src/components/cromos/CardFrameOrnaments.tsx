@@ -54,6 +54,17 @@ export function CardFrameOrnaments({ level, small }: { level: number; small?: bo
           strokeWidth={master ? 1.4 : 1}
           vectorEffect="non-scaling-stroke"
         />
+        {/* Nv. 3-4: segunda capa de metal pegada al dibujo (marco en dos tonos):
+            banda del color de la rareza sobre el cromo, plata dentro del oro */}
+        {(level === 3 || level === 4) && (
+          <path
+            d={toPath(insetPolygon(shape, look.frame * 0.82))}
+            fill="none"
+            style={{ stroke: level === 3 ? 'var(--c1)' : '#e8edf5' }}
+            strokeWidth={look.frame * 0.36}
+            strokeLinejoin="miter"
+          />
+        )}
         {/* Nv. 5: segundo filo de oro pegado al dibujo (doble marco) */}
         {master && <path d={toPath(insetPolygon(shape, look.frame - 0.2))} fill="none" stroke="#ffd86b" strokeWidth={1.6} vectorEffect="non-scaling-stroke" />}
 

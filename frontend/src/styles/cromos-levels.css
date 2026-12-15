@@ -44,9 +44,26 @@
 }
 .holo-glare {
   background: radial-gradient(circle at var(--mx) var(--my), rgb(255 255 255 / 0.42), rgb(255 255 255 / 0.06) 38%, transparent 62%);
+  /* El reflejo tampoco aclara la cara: en el centro queda a una cuarta parte */
+  -webkit-mask-image: radial-gradient(ellipse 58% 46% at 50% 40%, rgb(0 0 0 / 0.25) 30%, #000 90%);
+  mask-image: radial-gradient(ellipse 58% 46% at 50% 40%, rgb(0 0 0 / 0.25) 30%, #000 90%);
 }
 .holo-card[data-shape] .holo-art img {
   filter: contrast(1.04) saturate(1.06);
+}
+/* Paralaje: al inclinar, el dibujo se desplaza un poco al revés que el marco */
+.holo-art img {
+  transform: translate(calc((50% - var(--mx)) * 0.05), calc((50% - var(--my)) * 0.05)) scale(1.07);
+  transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.holo-card[data-active='true'] .holo-art img {
+  transition-duration: 0.1s;
+}
+/* Maestría a carta completa: etiqueta de rareza discreta */
+.holo-card[data-level='5'] .holo-badge-tl > span {
+  opacity: 0.8;
+  transform: scale(0.88);
+  transform-origin: left top;
 }
 
 /* ─── Silueta ────────────────────────────────────────────────────────────
@@ -70,9 +87,15 @@
   --n: max(0px, calc(var(--notch) - 0.6 * var(--bw)));
   --a: var(--arch);
 }
+.holo-card[data-shape] .tapfx-edge {
+  --c: var(--cut);
+  --n: var(--notch);
+  --a: var(--arch);
+}
 .holo-card[data-shape] .holo-frame,
 .holo-card[data-shape] .holo-inner,
-.holo-card[data-shape] .tapfx-clip {
+.holo-card[data-shape] .tapfx-clip,
+.holo-card[data-shape] .tapfx-edge {
   border-radius: 0;
   clip-path: polygon(
     0 calc(var(--c) + var(--a)), var(--c) var(--a), 36% var(--a), 50% 0, 64% var(--a), calc(100% - var(--c)) var(--a), 100% calc(var(--c) + var(--a)),
@@ -449,4 +472,85 @@
   .tapfx-ripple {
     display: none;
   }
+}
+
+/* ─── Destello que recorre el borde al tocar ─────────────────────────────
+   Va debajo del interior: solo se ve en la franja del marco. */
+.tapfx-edge {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  border-radius: 14px;
+  mix-blend-mode: screen;
+  background: conic-gradient(from var(--card-angle), transparent 0 55%, rgb(255 255 255 / 0.95) 70%, var(--edge, #e2e8f0) 78%, transparent 90%);
+  animation: tapfx-edge 0.6s ease-out forwards;
+}
+.holo-card[data-level='4'] .tapfx-edge { --edge: #ffd86b; }
+.holo-card[data-level='5'] .tapfx-edge { --edge: #ff9a1f; }
+@keyframes tapfx-edge {
+  from { --card-angle: 0deg; opacity: 1; }
+  to { --card-angle: 300deg; opacity: 0; }
+}
+
+/* ─── Revelado tras subir de nivel (data-reveal) ─────────────────────────
+   Marco → adornos → sello → cresta y placa, escalonados. */
+.holo-card[data-reveal] .holo-frame {
+  animation: reveal-frame 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.holo-card[data-reveal] .card-ornaments {
+  animation: reveal-fade 0.5s ease-out 0.18s both;
+}
+.holo-card[data-reveal] .card-seal {
+  animation: reveal-pop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) 0.36s both;
+}
+.holo-card[data-reveal] .card-crest {
+  animation: reveal-drop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) 0.5s both;
+}
+.holo-card[data-reveal] .card-plate {
+  animation: reveal-rise 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) 0.58s both;
+}
+@keyframes reveal-frame {
+  from { filter: brightness(2.6) saturate(0.4); }
+  to { filter: none; }
+}
+@keyframes reveal-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes reveal-pop {
+  from { opacity: 0; scale: 0.2; }
+  to { opacity: 1; scale: 1; }
+}
+@keyframes reveal-drop {
+  from { opacity: 0; translate: 0 -60%; }
+  to { opacity: 1; translate: 0 0; }
+}
+@keyframes reveal-rise {
+  from { opacity: 0; translate: 0 60%; }
+  to { opacity: 1; translate: 0 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tapfx-edge { display: none; }
+  .holo-art img { transform: none; transition: none; }
+  .holo-card[data-reveal] .holo-frame,
+  .holo-card[data-reveal] .card-ornaments,
+  .holo-card[data-reveal] .card-seal,
+  .holo-card[data-reveal] .card-crest,
+  .holo-card[data-reveal] .card-plate {
+    animation: reveal-fade 0.3s ease-out both;
+  }
+}
+
+/* ─── Composición de la ilustración ──────────────────────────────────────
+   Viñeteado suave en los bordes para que el personaje destaque y los textos
+   lean sin tapar el centro. El arte épico gana algo más de contraste. */
+.holo-art::after {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 75% 65% at 50% 38%, transparent 55%, rgb(0 0 0 / 0.32) 100%);
+}
+.holo-card[data-art='epic'] .holo-art img {
+  filter: contrast(1.08) saturate(1.1);
 }

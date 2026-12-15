@@ -146,3 +146,11 @@ export function insetPolygon(points: Pt[], d: number): Pt[] {
 }
 
 export const toPath = (pts: Pt[]): string => `M${pts.map((p) => `${p[0].toFixed(2)} ${p[1].toFixed(2)}`).join('L')}Z`;
+
+/**
+ * Emblema 3D (.glb, p. ej. generado con Meshy) que flota sobre las cartas de
+ * Maestría en la vista ampliada. null = desactivado: se ve la cresta 2D y no
+ * se descarga nada. Para activarlo, sube el archivo a /public/models y pon
+ * aquí su ruta, p. ej. '/models/emblema-maestria.glb'.
+ */
+export const MASTERY_EMBLEM_MODEL: string | null = null;

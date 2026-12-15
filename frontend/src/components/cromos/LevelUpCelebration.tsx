@@ -18,9 +18,15 @@ export interface LevelUpInfo {
   usedCopies: number;
 }
 
+/** Momento del impacto (ms): aquí la carta cambia al nivel nuevo */
+const IMPACT_MS = 550;
+
 /**
- * Celebración al subir de nivel: destello, la carta gira y reaparece con su
- * aspecto nuevo, el nivel sube con sus estrellas y un resumen de lo que mejora.
+ * Celebración al subir de nivel en tres tiempos:
+ * 1) carga: la carta tiembla y se le acumula brillo;
+ * 2) impacto: destello, onda expansiva y giro; a mitad cambia al nivel nuevo;
+ * 3) revelado: el aspecto nuevo entra por capas (marco, adornos, sello,
+ *    cresta) y las mejoras aparecen una a una.
  * Con movimiento reducido solo hay un fundido. Se cierra con el botón, Esc o
  * tocando fuera (tras un instante, para no cerrarla sin querer).
  */
@@ -36,7 +42,7 @@ export function LevelUpCelebration({ info, onClose }: { info: LevelUpInfo; onClo
     setMounted(true);
     openedAt.current = Date.now();
     if (reduce) return;
-    const t = setTimeout(() => setShown(info.to), 550);
+    const t = setTimeout(() => setShown(info.to), IMPACT_MS);
     return () => clearTimeout(t);
   }, [info.to, reduce]);
 
@@ -62,6 +68,8 @@ export function LevelUpCelebration({ info, onClose }: { info: LevelUpInfo; onClo
   const tributeFrom = cardTribute(info.from);
   const tributeTo = cardTribute(info.to);
   const resonanceTo = cardResonance(info.to);
+  // Color del impacto: el del nivel nuevo (fuego en Maestría, oro en Radiante)
+  const glow = info.to >= 5 ? '#ff7a18' : info.to >= 4 ? '#ffd86b' : '#c6f432';
   const cost = [info.usedCopies > 0 ? (info.usedCopies === 1 ? '1 copia' : `${info.usedCopies} copias`) : null, info.spent > 0 ? `${info.spent} monedas` : null]
     .filter(Boolean)
     .join(' y ');
@@ -71,7 +79,7 @@ export function LevelUpCelebration({ info, onClose }: { info: LevelUpInfo; onClo
       role="dialog"
       aria-modal="true"
       aria-label={`${info.card.name} sube a nivel ${info.to}, ${next.name}`}
-      className="fixed inset-0 z-[120] flex flex-col items-center justify-center overflow-y-auto overscroll-contain bg-black/90 px-4 py-6 backdrop-blur-md"
+      className="fixed inset-0 z-[120] flex flex-col items-center justify-center overflow-y-auto overflow-x-hidden overscroll-contain bg-black/90 px-4 py-6 backdrop-blur-md"
       style={{ justifyContent: 'safe center' }}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
@@ -80,26 +88,55 @@ export function LevelUpCelebration({ info, onClose }: { info: LevelUpInfo; onClo
         if (e.target === e.currentTarget && Date.now() - openedAt.current > 900) onClose();
       }}
     >
-      {/* Destello */}
+      {/* Impacto: destello y onda expansiva desde la carta */}
       {!reduce && (
-        <motion.span
-          aria-hidden="true"
-          className="pointer-events-none fixed inset-0"
-          style={{ background: 'radial-gradient(circle at 50% 40%, rgb(255 255 255 / 0.95), rgb(198 244 50 / 0.35) 35%, transparent 70%)' }}
-          initial={{ opacity: 0 }}
-          animate={{ opacity: [0, 1, 0] }}
-          transition={{ duration: 0.9, times: [0, 0.55, 1], delay: 0.2 }}
-        />
+        <>
+          <motion.span
+            aria-hidden="true"
+            className="pointer-events-none fixed inset-0"
+            style={{ background: `radial-gradient(circle at 50% 38%, rgb(255 255 255 / 0.95), ${glow}66 30%, transparent 65%)` }}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: [0, 1, 0] }}
+            transition={{ duration: 0.75, times: [0, 0.18, 1], delay: IMPACT_MS / 1000 - 0.12 }}
+          />
+          <motion.span
+            aria-hidden="true"
+            className="pointer-events-none fixed left-1/2 top-[38%] h-[60vmin] w-[60vmin] -translate-x-1/2 -translate-y-1/2 rounded-full"
+            style={{ border: `3px solid ${glow}`, boxShadow: `0 0 40px ${glow}, inset 0 0 40px ${glow}` }}
+            initial={{ opacity: 0, scale: 0.2 }}
+            animate={{ opacity: [0, 1, 0], scale: [0.2, 0.6, 1.8] }}
+            transition={{ duration: 0.8, times: [0, 0.15, 1], ease: 'easeOut', delay: IMPACT_MS / 1000 - 0.08 }}
+          />
+        </>
       )}
 
       <div style={{ perspective: 1000 }}>
         <motion.div
-          initial={reduce ? { opacity: 0 } : { rotateY: 0, scale: 0.85 }}
-          animate={reduce ? { opacity: 1 } : { rotateY: 360, scale: [0.85, 1.08, 1] }}
-          transition={reduce ? { duration: 0.3 } : { duration: 1.1, ease: [0.2, 0.8, 0.2, 1] }}
+          initial={reduce ? { opacity: 0 } : { rotateY: 0, scale: 0.86, x: 0 }}
+          animate={
+            reduce
+              ? { opacity: 1 }
+              : {
+                  // Carga: tiembla cada vez más; impacto: giro completo y rebote
+                  x: [0, -2, 2, -3, 3, -4, 4, 0],
+                  rotateY: [0, 0, 360],
+                  scale: [0.86, 0.92, 1.12, 0.98, 1],
+                  filter: ['brightness(1)', 'brightness(1.9)', 'brightness(1)'],
+                }
+          }
+          transition={
+            reduce
+              ? { duration: 0.3 }
+              : {
+                  x: { duration: 0.5, ease: 'easeIn' },
+                  rotateY: { duration: 1.25, times: [0, 0.36, 1], ease: [0.2, 0.8, 0.2, 1] },
+                  scale: { duration: 1.4, times: [0, 0.36, 0.55, 0.8, 1] },
+                  filter: { duration: 1, times: [0, 0.45, 1] },
+                }
+          }
           style={{ transformStyle: 'preserve-3d' }}
         >
-          <HoloCard card={{ ...info.card, level: shown }} size="lg" levelMotion />
+          <HoloCard card={{ ...info.card, level: shown }} size="lg" levelMotion reveal={shown === info.to} />
         </motion.div>
       </div>
 
@@ -142,11 +179,24 @@ export function LevelUpCelebration({ info, onClose }: { info: LevelUpInfo; onClo
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: reduce ? 0 : 1.15, duration: 0.3 }}
       >
-        {next.perks.map((p) => (
-          <li key={p} className="flex items-start gap-2">
-            <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-kurama" aria-hidden="true" />
-            {p}
-          </li>
+        {/* Las mejoras entran una a una */}
+        {[
+          ...next.perks.map((p) => (
+            <React.Fragment key={p}>
+              <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-kurama" aria-hidden="true" />
+              {p}
+            </React.Fragment>
+          )),
+        ].map((content, i) => (
+          <motion.li
+            key={i}
+            className="flex items-start gap-2"
+            initial={reduce ? false : { opacity: 0, x: -10 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ delay: reduce ? 0 : 1.3 + i * 0.13, duration: 0.3 }}
+          >
+            {content}
+          </motion.li>
         ))}
         <li className="flex items-start gap-2">
           <Zap className="mt-0.5 h-4 w-4 shrink-0 fill-sky-200 text-sky-200" aria-hidden="true" />

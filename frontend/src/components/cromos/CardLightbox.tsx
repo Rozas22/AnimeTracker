@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
@@ -12,6 +12,8 @@ import { RecycleOne } from './RecycleDialog';
 import { LevelUpPanel } from './LevelUpPanel';
 import { CardLevelBenefits } from './CardLevelBenefits';
 import { AdminLevelControls } from './AdminLevelControls';
+import { cardArt, type ArtMode } from '@/lib/cromos/card-art';
+import { MasteryEmblem3D } from './MasteryEmblem3D';
 import { HoloCard } from './HoloCard';
 
 export type LightboxCard = CardView & { copies?: number; obtainedAt?: string };
@@ -51,6 +53,8 @@ export function CardLightbox({
 }): React.JSX.Element | null {
   const reduce = useReducedMotion();
   const closeRef = useRef<HTMLButtonElement>(null);
+  // Modo Admin: comparar ilustración base y épica (solo en esta pantalla)
+  const [artMode, setArtMode] = useState<ArtMode>('auto');
   const open = index !== null && !!cards[index];
   const card = open ? cards[index!]! : null;
 
@@ -116,7 +120,11 @@ export function CardLightbox({
                 transition={{ type: 'spring', stiffness: 260, damping: 24 }}
                 style={{ transformPerspective: 900, filter: card.rarity === 'epic' || card.rarity === 'mythic' ? `drop-shadow(0 0 30px ${style.accent}77)` : undefined }}
               >
-                <HoloCard card={card} copies={card.copies} size="xl" touchTilt levelMotion tapFx />
+                <div className="relative">
+                  <HoloCard card={card} copies={card.copies} size="xl" touchTilt levelMotion tapFx artMode={onAdminLevel ? artMode : 'auto'} />
+                  {/* Nv. 5: emblema 3D opcional (desactivado mientras no haya modelo) */}
+                  {card.kind === 'character' && <MasteryEmblem3D level={card.level} />}
+                </div>
               </motion.div>
             </AnimatePresence>
             <NavButton dir="next" disabled={index! >= cards.length - 1} onClick={() => onIndex(index! + 1)} className="hidden sm:flex" />
@@ -160,7 +168,14 @@ export function CardLightbox({
             </p>
             {card.kind === 'character' && <CardLevelBenefits rarity={card.rarity} level={card.level} />}
             {onAdminLevel && card.kind === 'character' && card.obtainedAt ? (
-              <AdminLevelControls cardId={card.id} level={card.level ?? 1} onChanged={(from, to) => onAdminLevel(card.id, from, to)} />
+              <AdminLevelControls
+                cardId={card.id}
+                level={card.level ?? 1}
+                onChanged={(from, to) => onAdminLevel(card.id, from, to)}
+                artMode={artMode}
+                onArtMode={setArtMode}
+                hasEpic={cardArt(card).hasEpic}
+              />
             ) : null}
             {onLeveled && card.kind === 'character' && card.copies && card.obtainedAt ? (
               <LevelUpPanel card={card as OwnedCard} coins={coins ?? 0} onDone={onLeveled} />

@@ -4,13 +4,36 @@ import React, { useState } from 'react';
 import { Loader2, Minus, Plus, ShieldCheck } from 'lucide-react';
 import { setCardLevelAdminAction } from '@/lib/cromos/admin-actions';
 import { MAX_CARD_LEVEL } from '@/lib/cromos/rarity';
+import type { ArtMode } from '@/lib/cromos/card-art';
+
+const ART_MODES: { mode: ArtMode; label: string }[] = [
+  { mode: 'auto', label: 'Auto' },
+  { mode: 'base', label: 'Base' },
+  { mode: 'epic', label: 'Épica' },
+];
 
 /**
  * Modo Admin: sube o baja el nivel de tu copia al instante, sin coste, para
  * probar el aspecto y las animaciones de cada nivel. El servidor vuelve a
  * comprobar que eres el admin verificado y que el modo está encendido.
+ * También deja comparar la ilustración base con la épica (solo en tu pantalla).
  */
-export function AdminLevelControls({ cardId, level, onChanged }: { cardId: number; level: number; onChanged: (from: number, to: number) => void }): React.JSX.Element {
+export function AdminLevelControls({
+  cardId,
+  level,
+  onChanged,
+  artMode,
+  onArtMode,
+  hasEpic = false,
+}: {
+  cardId: number;
+  level: number;
+  onChanged: (from: number, to: number) => void;
+  artMode?: ArtMode;
+  onArtMode?: (mode: ArtMode) => void;
+  /** La carta tiene ilustración épica en card-art.ts */
+  hasEpic?: boolean;
+}): React.JSX.Element {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -48,6 +71,25 @@ export function AdminLevelControls({ cardId, level, onChanged }: { cardId: numbe
           {n}
         </button>
       ))}
+      {artMode && onArtMode && (
+        <div role="group" aria-label="Ilustración de la carta" className="flex w-full flex-wrap items-center justify-center gap-1.5 border-t border-white/10 pt-2">
+          <span className="font-semibold">Arte:</span>
+          {ART_MODES.map(({ mode, label }) => (
+            <button
+              key={mode}
+              type="button"
+              onClick={() => onArtMode(mode)}
+              aria-pressed={artMode === mode}
+              className={`h-8 rounded-lg px-2.5 font-bold ${artMode === mode ? 'bg-kurama text-ink' : 'bg-white/[0.06] text-slate-200 hover:bg-white/[0.12]'}`}
+            >
+              {label}
+            </button>
+          ))}
+          <span className="w-full text-center text-[11px] text-muted-foreground">
+            {hasEpic ? 'Esta carta tiene ilustración épica (Auto: desde Nv. 4).' : 'Sin ilustración épica: se ve siempre la del catálogo.'}
+          </span>
+        </div>
+      )}
       {error && (
         <p role="alert" className="w-full text-center text-amber-300">
           {error}

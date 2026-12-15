@@ -12,6 +12,8 @@ export interface CardView {
   champion?: ChampionEdition | null;
   /** Nivel de la copia de su dueño (1-5); sin dato = 1 */
   level?: number;
+  /** Personaje de AniList (para buscar su ilustración alternativa en card-art.ts) */
+  characterId?: number | null;
 }
 
 export type AnimeSeason = 'WINTER' | 'SPRING' | 'SUMMER' | 'FALL';

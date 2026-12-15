@@ -1,9 +1,9 @@
 'use client';
 
 import React, { useRef, useState } from 'react';
-import { Check, Coins, Loader2, Zap } from 'lucide-react';
+import { Check, Coins, Loader2, Radio, Zap } from 'lucide-react';
 import { claimTributeAction } from '@/lib/cromos/actions';
-import { cardPower, cardTribute } from '@/lib/cromos/rarity';
+import { cardPower, showcaseTribute } from '@/lib/cromos/rarity';
 import type { CardView, TributeResult } from '@/lib/cromos/types';
 
 /** Poder total de una vitrina (solo cartas de personaje) */
@@ -31,7 +31,8 @@ export function ShowcaseTribute({
   if (!cards.length) return null;
 
   const power = showcasePower(cards);
-  const tribute = cards.reduce((s, c) => s + (c.kind === 'character' ? cardTribute(c.level) : 0), 0);
+  const breakdown = showcaseTribute(cards.filter((c) => c.kind === 'character').map((c) => c.level ?? 1));
+  const tribute = breakdown.total;
 
   const claim = async (): Promise<void> => {
     if (inFlight.current) return;
@@ -54,8 +55,14 @@ export function ShowcaseTribute({
         </span>
         <span className="inline-flex items-center gap-1 text-amber-300">
           <Coins className="h-3.5 w-3.5" aria-hidden="true" />
-          {tribute > 0 ? `+${tribute} monedas al día` : 'Sube de nivel estas cartas para recibir monedas cada día'}
+          {tribute > 0 ? `+${tribute} monedas al día` : 'Pon cartas de personaje para recibir monedas cada día'}
         </span>
+        {tribute > 0 && (
+          <span className="inline-flex items-center gap-1 text-[11px] text-slate-400">
+            <Radio className="h-3 w-3 text-fuchsia-300" aria-hidden="true" />
+            {breakdown.resonance > 0 ? `${breakdown.production} de producción + ${breakdown.resonance} % de resonancia` : `${breakdown.production} de producción · resonancia desde Nv. 3`}
+          </span>
+        )}
       </div>
       {tribute > 0 &&
         (claimed ? (

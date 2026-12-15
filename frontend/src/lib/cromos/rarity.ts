@@ -133,23 +133,26 @@ export interface CardLevelInfo {
   name: string;
   /** Multiplicador del poder de la carta */
   powerMult: number;
-  /** Monedas al día que da la carta si está en la vitrina (= showcase_tribute() en SQL) */
-  tribute: number;
+  /** Monedas al día que produce la carta en el escaparate (= showcase_tribute() en SQL) */
+  production: number;
+  /** % que suma al total del escaparate (= showcase_resonance() en SQL) */
+  resonance: number;
   /** Qué estrena este nivel (para el resumen de la animación y el panel) */
   perks: string[];
 }
 
 /**
  * Lo que da cada nivel. Única fuente para la carta, el panel y la animación.
- * El tributo debe coincidir con public.showcase_tribute() (cromos v5), que es
- * la que paga. El poder es informativo: no cuenta para la liga.
+ * Producción y resonancia deben coincidir con showcase_tribute() y
+ * showcase_resonance() (cromos v6), que son las que pagan. El poder es
+ * informativo: no cuenta para la liga.
  */
 export const CARD_LEVELS: Record<number, CardLevelInfo> = {
-  1: { level: 1, name: 'Base', powerMult: 1, tribute: 0, perks: [] },
-  2: { level: 2, name: 'Pulida', powerMult: 1.2, tribute: 2, perks: ['Borde metálico'] },
-  3: { level: 3, name: 'Brillante', powerMult: 1.5, tribute: 4, perks: ['Aura activa y destellos'] },
-  4: { level: 4, name: 'Radiante', powerMult: 1.9, tribute: 7, perks: ['Brillo holográfico que sigue al cursor', 'Marco dorado'] },
-  5: { level: 5, name: 'Maestría', powerMult: 2.5, tribute: 12, perks: ['Imagen a toda la carta', 'Borde de fuego animado', 'Sello de Maestría'] },
+  1: { level: 1, name: 'Base', powerMult: 1, production: 1, resonance: 0, perks: [] },
+  2: { level: 2, name: 'Pulida', powerMult: 1.2, production: 3, resonance: 0, perks: ['Esquinas biseladas y borde metálico'] },
+  3: { level: 3, name: 'Brillante', powerMult: 1.5, production: 5, resonance: 5, perks: ['Resonancia: +5 % a todo el escaparate', 'Muescas en el marco y aura activa'] },
+  4: { level: 4, name: 'Radiante', powerMult: 1.9, production: 8, resonance: 10, perks: ['Resonancia: +10 % a todo el escaparate', 'Marco dorado con esquineras', 'Brillo holográfico que sigue al cursor'] },
+  5: { level: 5, name: 'Maestría', powerMult: 2.5, production: 12, resonance: 15, perks: ['Resonancia: +15 % a todo el escaparate', 'Marco de Maestría con cresta y borde de fuego', 'Imagen a toda la carta'] },
 };
 
 export const LEVEL_NAMES: Record<number, string> = Object.fromEntries(Object.values(CARD_LEVELS).map((l) => [l.level, l.name]));
@@ -157,16 +160,40 @@ export const LEVEL_NAMES: Record<number, string> = Object.fromEntries(Object.val
 /** Poder base de cada rareza (nivel 1) */
 export const BASE_POWER: Record<Rarity, number> = { common: 10, rare: 20, epic: 35, mythic: 50 };
 
-const clampLevel = (level: number | undefined): number => Math.min(MAX_CARD_LEVEL, Math.max(1, Math.trunc(level ?? 1)));
+export const clampLevel = (level: number | undefined): number => Math.min(MAX_CARD_LEVEL, Math.max(1, Math.trunc(level ?? 1)));
 
 /** Poder de una carta según rareza y nivel */
 export function cardPower(rarity: Rarity, level?: number): number {
   return Math.round(BASE_POWER[rarity] * CARD_LEVELS[clampLevel(level)]!.powerMult);
 }
 
-/** Monedas al día que da en la vitrina */
+/** Monedas al día que produce en el escaparate */
 export function cardTribute(level?: number): number {
-  return CARD_LEVELS[clampLevel(level)]!.tribute;
+  return CARD_LEVELS[clampLevel(level)]!.production;
+}
+
+/** % de resonancia que aporta al escaparate */
+export function cardResonance(level?: number): number {
+  return CARD_LEVELS[clampLevel(level)]!.resonance;
+}
+
+export interface ShowcaseTributeBreakdown {
+  /** Suma de lo que produce cada carta */
+  production: number;
+  /** % total de resonancia */
+  resonance: number;
+  /** Lo que se cobra al día: producción × (1 + resonancia), redondeado */
+  total: number;
+}
+
+/**
+ * Tributo diario del escaparate a partir de los niveles de sus cartas de
+ * personaje. Mismo cálculo que claim_showcase_tribute (cromos v6).
+ */
+export function showcaseTribute(levels: number[]): ShowcaseTributeBreakdown {
+  const production = levels.reduce((s, l) => s + cardTribute(l), 0);
+  const resonance = levels.reduce((s, l) => s + cardResonance(l), 0);
+  return { production, resonance, total: Math.round((production * (100 + resonance)) / 100) };
 }
 
 export interface LevelCost {

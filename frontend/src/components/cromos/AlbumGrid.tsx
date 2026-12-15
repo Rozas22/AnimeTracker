@@ -29,7 +29,10 @@ export function AlbumGrid({
   coins = 0,
   tributeClaimed = false,
   onTributeClaimed,
+  adminMode = false,
 }: {
+  /** Modo Admin encendido (solo admin verificado): controles de nivel */
+  adminMode?: boolean;
   /** Ya se recogió hoy el tributo de la vitrina */
   tributeClaimed?: boolean;
   /** Tras recoger el tributo: saldo nuevo */
@@ -82,6 +85,13 @@ export function AlbumGrid({
       const usedCopies = typeof res.copiesLeft === 'number' ? Math.max(0, card.copies - res.copiesLeft) : 0;
       setCelebration({ card: { ...card, level: res.level }, from, to: res.level, spent: res.spent ?? 0, usedCopies });
     }
+  };
+
+  // Modo Admin: nivel cambiado al instante; al subir, la misma celebración
+  const adminLeveled = (cardId: number, from: number, to: number): void => {
+    const card = cards.find((c) => c.id === cardId);
+    onCardsChange?.(cards.map((c) => (c.id === cardId ? { ...c, level: to } : c)));
+    if (card && to > from) setCelebration({ card: { ...card, level: to }, from, to, spent: 0, usedCopies: 0 });
   };
 
   const animes = useMemo(() => {
@@ -298,7 +308,7 @@ export function AlbumGrid({
         })}
       </div>
       {visible.length === 0 && <p className="text-sm text-slate-400">No hay cartas con ese filtro.</p>}
-      <CardLightbox cards={visible} index={zoomIndex} onIndex={(i) => setZoomId(visible[i]?.id ?? null)} onClose={() => setZoomId(null)} onRecycled={onCardsChange ? recycledOne : undefined} onLeveled={onCardsChange ? leveled : undefined} coins={coins} />
+      <CardLightbox cards={visible} index={zoomIndex} onIndex={(i) => setZoomId(visible[i]?.id ?? null)} onClose={() => setZoomId(null)} onRecycled={onCardsChange ? recycledOne : undefined} onLeveled={onCardsChange ? leveled : undefined} coins={coins} onAdminLevel={adminMode && onCardsChange ? adminLeveled : undefined} />
       {celebration && <LevelUpCelebration info={celebration} onClose={() => setCelebration(null)} />}
     </div>
   );

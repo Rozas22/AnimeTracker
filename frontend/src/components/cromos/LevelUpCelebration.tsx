@@ -4,7 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Coins, Sparkles, Star, Zap } from 'lucide-react';
-import { CARD_LEVELS, cardPower, cardTribute } from '@/lib/cromos/rarity';
+import { CARD_LEVELS, cardPower, cardResonance, cardTribute } from '@/lib/cromos/rarity';
 import type { CardView } from '@/lib/cromos/types';
 import { HoloCard } from './HoloCard';
 
@@ -61,6 +61,7 @@ export function LevelUpCelebration({ info, onClose }: { info: LevelUpInfo; onClo
   const powerTo = cardPower(info.card.rarity, info.to);
   const tributeFrom = cardTribute(info.from);
   const tributeTo = cardTribute(info.to);
+  const resonanceTo = cardResonance(info.to);
   const cost = [info.usedCopies > 0 ? (info.usedCopies === 1 ? '1 copia' : `${info.usedCopies} copias`) : null, info.spent > 0 ? `${info.spent} monedas` : null]
     .filter(Boolean)
     .join(' y ');
@@ -156,7 +157,8 @@ export function LevelUpCelebration({ info, onClose }: { info: LevelUpInfo; onClo
         <li className="flex items-start gap-2">
           <Coins className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" aria-hidden="true" />
           <span>
-            Tributo en la vitrina {tributeFrom > 0 ? `+${tributeFrom}` : '0'} → <strong className="text-white">+{tributeTo} monedas/día</strong>
+            En el escaparate +{tributeFrom} → <strong className="text-white">+{tributeTo} monedas/día</strong>
+            {resonanceTo > 0 ? <> y resonancia <strong className="text-white">+{resonanceTo} %</strong></> : null}
           </span>
         </li>
         {cost && <li className="pt-1 text-xs text-muted-foreground">Has usado {cost}.</li>}

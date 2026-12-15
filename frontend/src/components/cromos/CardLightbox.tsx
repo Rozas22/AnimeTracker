@@ -10,6 +10,8 @@ import { SEASON_STYLES } from '@/lib/cromos/champion';
 import type { CardView, LevelUpResult, OwnedCard, RecycleResult } from '@/lib/cromos/types';
 import { RecycleOne } from './RecycleDialog';
 import { LevelUpPanel } from './LevelUpPanel';
+import { CardLevelBenefits } from './CardLevelBenefits';
+import { AdminLevelControls } from './AdminLevelControls';
 import { HoloCard } from './HoloCard';
 
 export type LightboxCard = CardView & { copies?: number; obtainedAt?: string };
@@ -32,7 +34,10 @@ export function CardLightbox({
   onRecycled,
   onLeveled,
   coins,
+  onAdminLevel,
 }: {
+  /** Modo Admin (solo admin verificado): cambiar el nivel al instante */
+  onAdminLevel?: (cardId: number, from: number, to: number) => void;
   cards: LightboxCard[];
   index: number | null;
   onIndex: (i: number) => void;
@@ -99,7 +104,8 @@ export function CardLightbox({
             <X className="h-5 w-5" />
           </button>
 
-          <div className="flex items-center gap-2 sm:gap-6" onClick={(e) => e.target === e.currentTarget && onClose()}>
+          {/* pt-4: espacio para la cresta del marco de Nv. 5 */}
+          <div className="flex items-center gap-2 pt-4 sm:gap-6" onClick={(e) => e.target === e.currentTarget && onClose()}>
             <NavButton dir="prev" disabled={index! <= 0} onClick={() => onIndex(index! - 1)} className="hidden sm:flex" />
             <AnimatePresence mode="popLayout" initial={false}>
               <motion.div
@@ -110,7 +116,7 @@ export function CardLightbox({
                 transition={{ type: 'spring', stiffness: 260, damping: 24 }}
                 style={{ transformPerspective: 900, filter: card.rarity === 'epic' || card.rarity === 'mythic' ? `drop-shadow(0 0 30px ${style.accent}77)` : undefined }}
               >
-                <HoloCard card={card} copies={card.copies} size="xl" touchTilt levelMotion />
+                <HoloCard card={card} copies={card.copies} size="xl" touchTilt levelMotion tapFx />
               </motion.div>
             </AnimatePresence>
             <NavButton dir="next" disabled={index! >= cards.length - 1} onClick={() => onIndex(index! + 1)} className="hidden sm:flex" />
@@ -152,6 +158,10 @@ export function CardLightbox({
               {card.copies ? <span className="text-slate-300">{card.copies === 1 ? '1 copia' : `${card.copies} copias`}</span> : null}
               {date && <span className="text-slate-400">· desde el {date}</span>}
             </p>
+            {card.kind === 'character' && <CardLevelBenefits rarity={card.rarity} level={card.level} />}
+            {onAdminLevel && card.kind === 'character' && card.obtainedAt ? (
+              <AdminLevelControls cardId={card.id} level={card.level ?? 1} onChanged={(from, to) => onAdminLevel(card.id, from, to)} />
+            ) : null}
             {onLeveled && card.kind === 'character' && card.copies && card.obtainedAt ? (
               <LevelUpPanel card={card as OwnedCard} coins={coins ?? 0} onDone={onLeveled} />
             ) : null}

@@ -21,7 +21,7 @@ const PACK_TYPES: readonly PackType[] = ['standard', 'season', 'epic', 'mythic']
 const startOfUtcDay = (): string => new Date(new Date().toISOString().slice(0, 10) + 'T00:00:00Z').toISOString();
 const utcDay = (): string => new Date().toISOString().slice(0, 10);
 
-interface DefinitionRow {
+export interface DefinitionRow {
   id: number;
   kind: 'character' | 'exclusive';
   anilist_character_id: number | null;
@@ -33,7 +33,7 @@ interface DefinitionRow {
   edition?: unknown;
 }
 
-const toView = (d: DefinitionRow): CardView => ({
+export const toView = (d: DefinitionRow): CardView => ({
   id: d.id,
   name: d.name,
   imageUrl: d.image_url,
@@ -44,7 +44,7 @@ const toView = (d: DefinitionRow): CardView => ({
   champion: d.kind === 'exclusive' ? parseEdition(d.edition) : null,
 });
 
-const DEF_COLUMNS = 'id, kind, anilist_character_id, name, image_url, anime_id, anime_title, rarity, edition';
+export const DEF_COLUMNS = 'id, kind, anilist_character_id, name, image_url, anime_id, anime_title, rarity, edition';
 
 // ─── Alta y recompensas por progreso ──────────────────────────────────────
 
@@ -555,7 +555,7 @@ export async function claimShowcaseTribute(me: number): Promise<TributeResult> {
     case 'already':
       return { ok: true, gained: 0, coins: row.coins, already: true };
     case 'nothing':
-      return { ok: false, error: 'Pon en tu vitrina cartas de Nv. 2 o más para recibir tributo.' };
+      return { ok: false, error: 'Pon cartas de personaje en tu escaparate para recibir tributo.' };
     default:
       console.warn('[cromos] claim_showcase_tribute respondió', row?.status);
       return { ok: false, error: 'No se pudo recoger el tributo. Inténtalo de nuevo.' };

@@ -82,7 +82,7 @@ export function LevelUpPanel({ card, coins, onDone }: { card: OwnedCard; coins: 
             {[
               ...CARD_LEVELS[cost.to]!.perks,
               `poder ${cardPower(card.rarity, level)} → ${cardPower(card.rarity, cost.to)}`,
-              `tributo +${cardTribute(cost.to)} monedas/día en la vitrina`,
+              `escaparate ${cardTribute(level)} → ${cardTribute(cost.to)} monedas/día`,
             ].join(' · ')}
           </p>
           <ul className="space-y-1 text-xs text-slate-300">

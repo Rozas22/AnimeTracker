@@ -3,6 +3,8 @@ import Link from 'next/link';
 import { getServerAuthenticatedUser } from '@/lib/auth';
 import { SettingsClientView } from '@/components/settings/SettingsClientView';
 import { AdminPrizePanel } from '@/components/settings/AdminPrizePanel';
+import { AdminCardLab } from '@/components/settings/AdminCardLab';
+import { isAdminModeOn } from '@/lib/admin/mode';
 import { isVerifiedAdmin } from '@/lib/session-server';
 import { createClient } from '@/lib/supabase/server';
 
@@ -10,7 +12,7 @@ const DEFAULT_AVATAR_URL =
   'https://s4.anilist.co/file/anilistcdn/user/avatar/large/b7952169-aN2k8haFFNOq.png';
 
 export default async function AjustesPage(): Promise<React.JSX.Element> {
-  const [authUser, isAdmin] = await Promise.all([getServerAuthenticatedUser(), isVerifiedAdmin()]);
+  const [authUser, isAdmin, adminMode] = await Promise.all([getServerAuthenticatedUser(), isVerifiedAdmin(), isAdminModeOn()]);
 
   // Premio del mes en curso para el panel de administración
   let currentPrize = null;
@@ -56,6 +58,7 @@ export default async function AjustesPage(): Promise<React.JSX.Element> {
       </Link>
     )}
     {isAdmin && <AdminPrizePanel initialPrize={currentPrize} />}
+    {isAdmin && <AdminCardLab initialOn={adminMode} />}
     </div>
   );
 }

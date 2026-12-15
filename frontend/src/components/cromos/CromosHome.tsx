@@ -18,9 +18,11 @@ export interface CromosHomeProps {
   initialShowcase: number[];
   initialTab: 'sobres' | 'album';
   initialSets?: CollectionSets;
+  /** Modo Admin encendido (lo decide el servidor) */
+  adminMode?: boolean;
 }
 
-export function CromosHome({ initialState, initialCollection, initialShowcase, initialTab, initialSets }: CromosHomeProps): React.JSX.Element {
+export function CromosHome({ initialState, initialCollection, initialShowcase, initialTab, initialSets, adminMode = false }: CromosHomeProps): React.JSX.Element {
   const [state, setState] = useState(initialState);
   const [collection, setCollection] = useState(initialCollection);
   const [sets, setSets] = useState(initialSets?.sets ?? []);
@@ -247,6 +249,7 @@ export function CromosHome({ initialState, initialCollection, initialShowcase, i
           initialShowcase={initialShowcase}
           sets={sets}
           coins={state.coins}
+          adminMode={adminMode}
           tributeClaimed={state.tributeClaimedToday}
           onTributeClaimed={(coins) => setState((st) => ({ ...st, tributeClaimedToday: true, coins: typeof coins === 'number' ? coins : st.coins }))}
           onCardsChange={(next, coins) => {

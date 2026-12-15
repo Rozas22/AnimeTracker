@@ -47,6 +47,19 @@ export interface CromosState {
   newPacks: number;
   totalCards: number;
   redeemsLeftToday: number;
+  /** Ya se ha recogido hoy (día de Madrid) el tributo de la vitrina */
+  tributeClaimedToday: boolean;
+}
+
+export interface TributeResult {
+  ok: boolean;
+  error?: string;
+  /** Monedas recibidas ahora (0 si ya se había recogido) */
+  gained?: number;
+  /** Saldo final de monedas */
+  coins?: number;
+  /** Ya estaba recogido hoy */
+  already?: boolean;
 }
 
 export interface OpenPackResult {

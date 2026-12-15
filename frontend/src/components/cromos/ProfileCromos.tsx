@@ -1,6 +1,7 @@
 import React from 'react';
 import Link from 'next/link';
-import { ChevronRight, GalleryVerticalEnd, Package } from 'lucide-react';
+import { ChevronRight, GalleryVerticalEnd, Package, Zap } from 'lucide-react';
+import { cardPower } from '@/lib/cromos/rarity';
 import type { CardView } from '@/lib/cromos/types';
 import { ShowcaseGallery } from './ShowcaseGallery';
 
@@ -14,7 +15,15 @@ export function ProfileCromos({ showcase, unopened, totalCards }: { showcase: Ca
             <GalleryVerticalEnd className="h-5 w-5 text-kurama" aria-hidden="true" />
             Mi vitrina de cromos
           </h2>
-          <p className="text-xs text-muted-foreground">{totalCards} cartas en tu álbum</p>
+          <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+            {totalCards} cartas en tu álbum
+            {showcase.some((c) => c.kind === 'character') && (
+              <span className="inline-flex items-center gap-0.5 font-bold text-sky-200">
+                <Zap className="h-3 w-3 fill-current" aria-hidden="true" />
+                Poder de vitrina {showcase.reduce((s, c) => s + (c.kind === 'character' ? cardPower(c.rarity, c.level) : 0), 0)}
+              </span>
+            )}
+          </p>
         </div>
         <Link
           href="/cromos"

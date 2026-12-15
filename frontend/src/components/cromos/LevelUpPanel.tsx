@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowUpCircle, Coins, Loader2, Star } from 'lucide-react';
 import { levelUpCardAction } from '@/lib/cromos/actions';
-import { LEVEL_NAMES, MAX_CARD_LEVEL, levelCost } from '@/lib/cromos/rarity';
+import { CARD_LEVELS, LEVEL_NAMES, MAX_CARD_LEVEL, cardPower, cardTribute, levelCost } from '@/lib/cromos/rarity';
 import type { LevelUpResult, OwnedCard } from '@/lib/cromos/types';
 
 const newRequestId = (): string => crypto.randomUUID();
@@ -76,6 +76,14 @@ export function LevelUpPanel({ card, coins, onDone }: { card: OwnedCard; coins: 
         <div className="space-y-2.5">
           <p className="text-sm font-semibold text-white">
             Nv. {level} → Nv. {cost.to} <span className="text-kurama">{LEVEL_NAMES[cost.to]}</span>
+          </p>
+          <p className="rounded-lg bg-kurama/10 px-2 py-1.5 text-xs text-slate-200">
+            <span className="font-semibold text-kurama">Ganas: </span>
+            {[
+              ...CARD_LEVELS[cost.to]!.perks,
+              `poder ${cardPower(card.rarity, level)} → ${cardPower(card.rarity, cost.to)}`,
+              `tributo +${cardTribute(cost.to)} monedas/día en la vitrina`,
+            ].join(' · ')}
           </p>
           <ul className="space-y-1 text-xs text-slate-300">
             <li>

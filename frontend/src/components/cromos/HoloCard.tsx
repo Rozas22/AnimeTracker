@@ -2,9 +2,9 @@
 
 import React, { useCallback, useRef } from 'react';
 import Image from 'next/image';
-import { Crown, Flame, Flower2, Leaf, Snowflake, Sparkles, Star, Sun } from 'lucide-react';
+import { Coins, Crown, Flame, Flower2, Leaf, Snowflake, Sparkles, Star, Sun, Zap } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { LEVEL_NAMES, RARITY_STYLES } from '@/lib/cromos/rarity';
+import { LEVEL_NAMES, RARITY_STYLES, cardPower, cardTribute } from '@/lib/cromos/rarity';
 import { MONTH_NAMES, MONTH_SHORT, SEASON_STYLES } from '@/lib/cromos/champion';
 import type { AnimeSeason, CardView } from '@/lib/cromos/types';
 
@@ -55,10 +55,14 @@ export function HoloCard({ card, copies, isNew, size = 'md', flat = false, onCli
   const frameColor = season?.color ?? style.color;
   const frameAccent = season?.accent ?? style.accent;
   const small = size === 'sm';
-  // Nivel de la copia (solo cartas de personaje): 2 pulida · 3 brillante · 4 radiante · 5 despertada
+  // Nivel de la copia (solo cartas de personaje): 2 pulida · 3 brillante · 4 radiante · 5 maestría
   const level = card.kind === 'character' ? Math.min(5, Math.max(1, Math.trunc(card.level ?? 1))) : 1;
   const awakened = level >= 5;
   const holo = flat ? 0 : level >= 3 ? Math.max(style.holo, 0.6) : style.holo;
+  // Poder y tributo de la carta (ver CARD_LEVELS): se ven en el pie salvo en miniatura
+  const showStats = card.kind === 'character' && size !== 'sm';
+  const power = cardPower(card.rarity, level);
+  const tribute = cardTribute(level);
   const subtitle = champ
     ? champ.muse
       ? `${champ.muse.name} · ${champ.muse.anime}`
@@ -125,7 +129,7 @@ export function HoloCard({ card, copies, isNew, size = 'md', flat = false, onCli
           } as React.CSSProperties
         }
       >
-        {awakened && <span aria-hidden="true" className="card-aura pointer-events-none absolute -inset-[6px] rounded-[18px]" />}
+        {level >= 3 && <span aria-hidden="true" className="card-aura pointer-events-none absolute -inset-[6px] rounded-[18px]" />}
         <span aria-hidden="true" className="holo-frame absolute inset-0 rounded-[14px]" />
         <Tag
           type={onClick ? 'button' : undefined}
@@ -175,6 +179,7 @@ export function HoloCard({ card, copies, isNew, size = 'md', flat = false, onCli
                 {(card.rarity === 'epic' || card.rarity === 'mythic' || level >= 3) && (
                   <span aria-hidden="true" className="holo-sparkle pointer-events-none absolute inset-0" />
                 )}
+                {level >= 4 && <span aria-hidden="true" className="holo-foil pointer-events-none absolute inset-0" />}
                 <span aria-hidden="true" className="holo-glare pointer-events-none absolute inset-0" />
               </>
             )}
@@ -210,7 +215,7 @@ export function HoloCard({ card, copies, isNew, size = 'md', flat = false, onCli
             {awakened && !small && (
               <span className="absolute right-1.5 top-8 z-10 inline-flex items-center gap-0.5 rounded-md bg-gradient-to-r from-orange-500 to-amber-400 px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wider text-ink">
                 <Flame className="h-2.5 w-2.5" aria-hidden="true" />
-                Despertada
+                Maestría
               </span>
             )}
             {champ && champ.edition > 0 && !(copies && copies > 1) ? (
@@ -229,7 +234,24 @@ export function HoloCard({ card, copies, isNew, size = 'md', flat = false, onCli
             <span className={cn('block truncate font-display font-bold text-white', size === 'sm' ? 'text-[11px]' : size === 'xl' ? 'text-base' : 'text-[13px]')}>
               {champ && size !== 'xl' ? `Campeón de ${MONTH_NAMES[champ.month - 1]}` : card.name}
             </span>
-            <span className={cn('block truncate text-muted-foreground', size === 'xl' ? 'text-xs' : 'text-[10px]')}>{subtitle}</span>
+            {showStats ? (
+              <span className={cn('flex items-center gap-1.5', size === 'xl' ? 'text-xs' : 'text-[10px]')}>
+                <span className="min-w-0 flex-1 truncate text-muted-foreground">{subtitle}</span>
+                <span className="inline-flex shrink-0 items-center gap-0.5 font-bold text-sky-200 tabular" title={`Poder ${power}`}>
+                  <Zap className="h-2.5 w-2.5 fill-current" aria-hidden="true" />
+                  <span className="sr-only">Poder </span>
+                  {power}
+                </span>
+                {tribute > 0 && (
+                  <span className="inline-flex shrink-0 items-center gap-0.5 font-bold text-amber-300 tabular" title={`En la vitrina da ${tribute} monedas al día`}>
+                    <Coins className="h-2.5 w-2.5" aria-hidden="true" />+{tribute}
+                    <span className="sr-only"> monedas al día en la vitrina</span>
+                  </span>
+                )}
+              </span>
+            ) : (
+              <span className={cn('block truncate text-muted-foreground', size === 'xl' ? 'text-xs' : 'text-[10px]')}>{subtitle}</span>
+            )}
           </span>
         </Tag>
       </div>

@@ -128,7 +128,46 @@ export const COIN_SUBSTITUTE_FACTOR = 5;
 const LEVEL_COPIES: Record<number, number> = { 2: 1, 3: 1, 4: 2, 5: 2 };
 const LEVEL_COIN_FACTOR: Record<number, number> = { 2: 0, 3: 2, 4: 4, 5: 8 };
 
-export const LEVEL_NAMES: Record<number, string> = { 1: 'Base', 2: 'Pulida', 3: 'Brillante', 4: 'Radiante', 5: 'Despertada' };
+export interface CardLevelInfo {
+  level: number;
+  name: string;
+  /** Multiplicador del poder de la carta */
+  powerMult: number;
+  /** Monedas al día que da la carta si está en la vitrina (= showcase_tribute() en SQL) */
+  tribute: number;
+  /** Qué estrena este nivel (para el resumen de la animación y el panel) */
+  perks: string[];
+}
+
+/**
+ * Lo que da cada nivel. Única fuente para la carta, el panel y la animación.
+ * El tributo debe coincidir con public.showcase_tribute() (cromos v5), que es
+ * la que paga. El poder es informativo: no cuenta para la liga.
+ */
+export const CARD_LEVELS: Record<number, CardLevelInfo> = {
+  1: { level: 1, name: 'Base', powerMult: 1, tribute: 0, perks: [] },
+  2: { level: 2, name: 'Pulida', powerMult: 1.2, tribute: 2, perks: ['Borde metálico'] },
+  3: { level: 3, name: 'Brillante', powerMult: 1.5, tribute: 4, perks: ['Aura activa y destellos'] },
+  4: { level: 4, name: 'Radiante', powerMult: 1.9, tribute: 7, perks: ['Brillo holográfico que sigue al cursor', 'Marco dorado'] },
+  5: { level: 5, name: 'Maestría', powerMult: 2.5, tribute: 12, perks: ['Imagen a toda la carta', 'Borde de fuego animado', 'Sello de Maestría'] },
+};
+
+export const LEVEL_NAMES: Record<number, string> = Object.fromEntries(Object.values(CARD_LEVELS).map((l) => [l.level, l.name]));
+
+/** Poder base de cada rareza (nivel 1) */
+export const BASE_POWER: Record<Rarity, number> = { common: 10, rare: 20, epic: 35, mythic: 50 };
+
+const clampLevel = (level: number | undefined): number => Math.min(MAX_CARD_LEVEL, Math.max(1, Math.trunc(level ?? 1)));
+
+/** Poder de una carta según rareza y nivel */
+export function cardPower(rarity: Rarity, level?: number): number {
+  return Math.round(BASE_POWER[rarity] * CARD_LEVELS[clampLevel(level)]!.powerMult);
+}
+
+/** Monedas al día que da en la vitrina */
+export function cardTribute(level?: number): number {
+  return CARD_LEVELS[clampLevel(level)]!.tribute;
+}
 
 export interface LevelCost {
   to: number;

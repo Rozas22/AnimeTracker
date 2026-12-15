@@ -3,10 +3,10 @@
 // Acciones de cromos para el navegador. La identidad sale siempre de la
 // sesión verificada: el navegador nunca dice quién es ni qué carta le toca.
 import { getVerifiedAniListId } from '@/lib/session-server';
-import { getCollection, getCromosState, levelUpCard, openPack, recycleAllDuplicates, recycleDuplicates, redeemPack, setShowcase } from './server';
+import { claimShowcaseTribute, getCollection, getCromosState, levelUpCard, openPack, recycleAllDuplicates, recycleDuplicates, redeemPack, setShowcase } from './server';
 import type { PackType } from './rarity';
 import { getSetProgress } from './sets';
-import type { CollectionSets, CromosState, LevelUpResult, OpenPackResult, OwnedCard, RecycleResult } from './types';
+import type { CollectionSets, CromosState, LevelUpResult, TributeResult, OpenPackResult, OwnedCard, RecycleResult } from './types';
 
 const NOT_LOGGED = 'Entra con tu cuenta para ver tus cromos.';
 
@@ -86,5 +86,17 @@ export async function levelUpCardAction(input: { requestId: string; cardId: numb
   } catch (e) {
     console.warn('[cromos] subir de nivel:', e instanceof Error ? e.message : e);
     return { ok: false, error: 'No se pudo subir de nivel. Tu carta sigue igual.' };
+  }
+}
+
+/** Recoge el tributo de hoy de tu vitrina (una vez al día; lo calcula la base de datos). */
+export async function claimTributeAction(): Promise<TributeResult> {
+  const me = await getVerifiedAniListId();
+  if (!me) return { ok: false, error: NOT_LOGGED };
+  try {
+    return await claimShowcaseTribute(me);
+  } catch (e) {
+    console.warn('[cromos] tributo:', e instanceof Error ? e.message : e);
+    return { ok: false, error: 'No se pudo recoger el tributo. Inténtalo de nuevo.' };
   }
 }

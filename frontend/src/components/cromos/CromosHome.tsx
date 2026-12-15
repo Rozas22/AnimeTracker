@@ -247,6 +247,8 @@ export function CromosHome({ initialState, initialCollection, initialShowcase, i
           initialShowcase={initialShowcase}
           sets={sets}
           coins={state.coins}
+          tributeClaimed={state.tributeClaimedToday}
+          onTributeClaimed={(coins) => setState((st) => ({ ...st, tributeClaimedToday: true, coins: typeof coins === 'number' ? coins : st.coins }))}
           onCardsChange={(next, coins) => {
             setCollection(next);
             if (typeof coins === 'number') setState((st) => ({ ...st, coins }));

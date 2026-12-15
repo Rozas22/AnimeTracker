@@ -11,7 +11,9 @@ import { CollectionProgress } from './CollectionProgress';
 import type { SetProgress } from '@/lib/cromos/types';
 import { HoloCard } from './HoloCard';
 import { CardLightbox } from './CardLightbox';
+import { LevelUpCelebration, type LevelUpInfo } from './LevelUpCelebration';
 import { ShowcaseGallery } from './ShowcaseGallery';
+import { ShowcaseTribute } from './ShowcaseTribute';
 
 type Sort = 'recent' | 'rarity' | 'name' | 'level';
 
@@ -25,7 +27,13 @@ export function AlbumGrid({
   onCardsChange,
   sets = [],
   coins = 0,
+  tributeClaimed = false,
+  onTributeClaimed,
 }: {
+  /** Ya se recogió hoy el tributo de la vitrina */
+  tributeClaimed?: boolean;
+  /** Tras recoger el tributo: saldo nuevo */
+  onTributeClaimed?: (coins: number | undefined) => void;
   /** Tus monedas (para subir de nivel) */
   coins?: number;
   sets?: SetProgress[];
@@ -47,6 +55,7 @@ export function AlbumGrid({
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [recycling, setRecycling] = useState(false);
+  const [celebration, setCelebration] = useState<LevelUpInfo | null>(null);
   const dupCount = useMemo(() => duplicatesOf(cards).reduce((s, d) => s + d.extra, 0), [cards]);
 
   const recycledAll = (res: RecycleResult): void => {
@@ -67,6 +76,12 @@ export function AlbumGrid({
       res.coins
     );
     if (card && res.level) setMessage(`¡${card.name} sube a Nv. ${res.level}!${res.spent ? ` (−${res.spent} monedas)` : ''}`);
+    // Celebración solo si de verdad ha subido (no en una petición repetida)
+    const from = card?.level ?? 1;
+    if (card && res.level && res.level > from) {
+      const usedCopies = typeof res.copiesLeft === 'number' ? Math.max(0, card.copies - res.copiesLeft) : 0;
+      setCelebration({ card: { ...card, level: res.level }, from, to: res.level, spent: res.spent ?? 0, usedCopies });
+    }
   };
 
   const animes = useMemo(() => {
@@ -167,6 +182,16 @@ export function AlbumGrid({
           <p className="mt-3 text-sm text-slate-400">Aún no has fijado ninguna carta.</p>
         ) : (
           <ShowcaseGallery cards={(editing ? draft : showcase).flatMap((id) => (byId.get(id) ? [byId.get(id)!] : []))} size="sm" className="mt-1" />
+        )}
+        {!editing && onTributeClaimed && (
+          <ShowcaseTribute
+            cards={showcase.flatMap((id) => (byId.get(id) ? [byId.get(id)!] : []))}
+            claimed={tributeClaimed}
+            onClaimed={(newCoins, gained) => {
+              onTributeClaimed(newCoins);
+              setMessage(gained > 0 ? `+${gained} monedas de tributo de tu vitrina.` : 'El tributo de hoy ya estaba recogido.');
+            }}
+          />
         )}
         {message && (
           <p role="status" className="mt-2 text-xs text-slate-300">
@@ -274,6 +299,7 @@ export function AlbumGrid({
       </div>
       {visible.length === 0 && <p className="text-sm text-slate-400">No hay cartas con ese filtro.</p>}
       <CardLightbox cards={visible} index={zoomIndex} onIndex={(i) => setZoomId(visible[i]?.id ?? null)} onClose={() => setZoomId(null)} onRecycled={onCardsChange ? recycledOne : undefined} onLeveled={onCardsChange ? leveled : undefined} coins={coins} />
+      {celebration && <LevelUpCelebration info={celebration} onClose={() => setCelebration(null)} />}
     </div>
   );
 }

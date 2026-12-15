@@ -10,7 +10,7 @@ import { grantChampionPrize } from './podium';
 import { COINS_PER_CORRECT_ANSWER, COINS_PER_RETO, LEVEL_TIER, MAX_REDEEMS_PER_DAY, PACKS, RARITIES, RARITY_RANK, SHOWCASE_SLOTS, type PackType, type Rarity } from './rarity';
 import { parseEdition } from './champion';
 import { refreshOwnedChampionCards } from './champion-server';
-import type { CardView, CromosState, LevelUpResult, OpenPackResult, OwnedCard, PackView, RecycleResult } from './types';
+import type { CardView, CromosState, LevelUpResult, TributeResult, OpenPackResult, OwnedCard, PackView, RecycleResult } from './types';
 
 /* Las tablas de cromos no están en los tipos generados de Supabase */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -251,13 +251,19 @@ export async function rewardQuizCompleted(me: number): Promise<boolean> {
 
 // ─── Estado, apertura y canje ─────────────────────────────────────────────
 
+/** Día de hoy en Madrid (AAAA-MM-DD): el mismo que usa claim_showcase_tribute */
+function madridDay(): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+}
+
 export async function getCromosState(me: number): Promise<CromosState> {
   const newPacks = await syncAllRewards(me);
-  const [{ data: user }, { data: packs }, { count: totalCards }, { count: redeemed }] = await Promise.all([
+  const [{ data: user }, { data: packs }, { count: totalCards }, { count: redeemed }, { data: tribute }] = await Promise.all([
     db().from('users').select('kurama_coins').eq('anilist_id', me).maybeSingle(),
     db().from('user_packs').select('id, pack_type, source, created_at').eq('anilist_id', me).is('opened_at', null).order('created_at', { ascending: true }).limit(100),
     db().from('user_cards').select('card_id', { count: 'exact', head: true }).eq('anilist_id', me),
     db().from('user_packs').select('id', { count: 'exact', head: true }).eq('anilist_id', me).eq('source', 'canje').gte('created_at', startOfUtcDay()),
+    db().from('reward_grants').select('reward_key').eq('anilist_id', me).eq('reward_key', `tributo:${madridDay()}`).maybeSingle(),
   ]);
   return {
     coins: user?.kurama_coins ?? 0,
@@ -267,6 +273,7 @@ export async function getCromosState(me: number): Promise<CromosState> {
     newPacks,
     totalCards: totalCards ?? 0,
     redeemsLeftToday: Math.max(0, MAX_REDEEMS_PER_DAY - (redeemed ?? 0)),
+    tributeClaimedToday: Boolean(tribute),
   };
 }
 
@@ -527,4 +534,30 @@ export async function levelUpCard(me: number, cardId: number, requestId: string,
   // level_up_card (p. ej. una que espera otra clave): que quede en los logs
   if (status === 'invalid' || !LEVEL_ERRORS[status]) console.warn('[cromos] level_up_card respondió', status, 'para la carta', cardId);
   return { ok: false, error: LEVEL_ERRORS[status] ?? LEVEL_ERRORS.invalid };
+}
+
+// ─── Tributo diario de la vitrina ─────────────────────────────────────────
+// claim_showcase_tribute (cromos v5) suma lo que da cada carta de la vitrina
+// según su nivel y lo paga una vez al día (día de Madrid).
+
+type TributeRow = { status?: string; gained?: number; coins?: number };
+
+export async function claimShowcaseTribute(me: number): Promise<TributeResult> {
+  const { data, error } = await db().rpc('claim_showcase_tribute', { p_user: me });
+  if (error) {
+    console.warn('[cromos] tributo:', error.message);
+    return { ok: false, error: 'No se pudo recoger el tributo. Inténtalo de nuevo.' };
+  }
+  const row = (data ?? null) as TributeRow | null;
+  switch (row?.status) {
+    case 'ok':
+      return { ok: true, gained: row.gained ?? 0, coins: row.coins };
+    case 'already':
+      return { ok: true, gained: 0, coins: row.coins, already: true };
+    case 'nothing':
+      return { ok: false, error: 'Pon en tu vitrina cartas de Nv. 2 o más para recibir tributo.' };
+    default:
+      console.warn('[cromos] claim_showcase_tribute respondió', row?.status);
+      return { ok: false, error: 'No se pudo recoger el tributo. Inténtalo de nuevo.' };
+  }
 }

@@ -109,3 +109,53 @@ export const SHOWCASE_SLOTS = 3;
  * Un sobre estándar cuesta 100: reciclar nunca da más que abrir.
  */
 export const RECYCLE_VALUES: Record<Rarity, number> = { common: 5, rare: 15, epic: 40, mythic: 120 };
+
+// ─── Niveles de cromo (Nv. 1 a Nv. 5) ─────────────────────────────────────
+// Deben coincidir con card_level_copies / card_level_coins / level_up_card en
+// la base de datos, que es la que cobra. Aquí solo se usan para enseñar el coste.
+
+export const MAX_CARD_LEVEL = 5;
+/** Desde este nivel, las copias que falten se pueden pagar con monedas */
+export const COIN_SUBSTITUTE_FROM = 3;
+/** Cada copia que falte cuesta esto por el valor de reciclaje (reciclarla da 1x) */
+export const COIN_SUBSTITUTE_FACTOR = 5;
+
+const LEVEL_COPIES: Record<number, number> = { 2: 1, 3: 1, 4: 2, 5: 2 };
+const LEVEL_COIN_FACTOR: Record<number, number> = { 2: 0, 3: 2, 4: 4, 5: 8 };
+
+export const LEVEL_NAMES: Record<number, string> = { 1: 'Base', 2: 'Pulida', 3: 'Brillante', 4: 'Radiante', 5: 'Despertada' };
+
+export interface LevelCost {
+  to: number;
+  /** Copias repetidas que pide el nivel */
+  copies: number;
+  /** Copias repetidas tuyas que se usarían */
+  useCopies: number;
+  /** Copias que faltan */
+  missing: number;
+  /** Se pueden pagar con monedas las que faltan */
+  canSubstitute: boolean;
+  /** Monedas del nivel (sin contar las copias que falten) */
+  coins: number;
+  /** Monedas si se pagan con monedas las copias que faltan */
+  coinsWithSubstitute: number;
+}
+
+/** Coste de subir una carta desde `level` teniendo `copies` copias (null si ya está al máximo). */
+export function levelCost(rarity: Rarity, level: number, copies: number): LevelCost | null {
+  const to = level + 1;
+  if (to > MAX_CARD_LEVEL) return null;
+  const need = LEVEL_COPIES[to]!;
+  const useCopies = Math.max(0, Math.min(copies - 1, need));
+  const missing = need - useCopies;
+  const coins = RECYCLE_VALUES[rarity] * LEVEL_COIN_FACTOR[to]!;
+  return {
+    to,
+    copies: need,
+    useCopies,
+    missing,
+    canSubstitute: to >= COIN_SUBSTITUTE_FROM,
+    coins,
+    coinsWithSubstitute: coins + missing * COIN_SUBSTITUTE_FACTOR * RECYCLE_VALUES[rarity],
+  };
+}

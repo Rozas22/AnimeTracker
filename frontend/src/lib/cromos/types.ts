@@ -10,6 +10,8 @@ export interface CardView {
   kind: 'character' | 'exclusive';
   /** Solo en las cartas de Campeón Mensual: qué mes, con cuántos puntos y su musa */
   champion?: ChampionEdition | null;
+  /** Nivel de la copia de su dueño (1-5); sin dato = 1 */
+  level?: number;
 }
 
 export type AnimeSeason = 'WINTER' | 'SPRING' | 'SUMMER' | 'FALL';
@@ -65,6 +67,19 @@ export interface RecycleResult {
   recycled?: number;
   /** Copias que quedan de la carta (reciclaje de una sola carta) */
   copiesLeft?: number;
+}
+
+export interface LevelUpResult {
+  ok: boolean;
+  error?: string;
+  /** Nivel nuevo de la carta */
+  level?: number;
+  /** Copias que quedan */
+  copiesLeft?: number;
+  /** Monedas gastadas */
+  spent?: number;
+  /** Saldo final de monedas */
+  coins?: number;
 }
 
 /** Progreso de colección de un anime (sus personajes más queridos en AniList) */

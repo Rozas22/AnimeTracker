@@ -2,9 +2,9 @@
 
 import React, { useCallback, useRef } from 'react';
 import Image from 'next/image';
-import { Crown, Flower2, Leaf, Snowflake, Sparkles, Sun } from 'lucide-react';
+import { Crown, Flame, Flower2, Leaf, Snowflake, Sparkles, Star, Sun } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { RARITY_STYLES } from '@/lib/cromos/rarity';
+import { LEVEL_NAMES, RARITY_STYLES } from '@/lib/cromos/rarity';
 import { MONTH_NAMES, MONTH_SHORT, SEASON_STYLES } from '@/lib/cromos/champion';
 import type { AnimeSeason, CardView } from '@/lib/cromos/types';
 
@@ -27,6 +27,8 @@ export interface HoloCardProps {
    * dedo puede desplazar la página o una fila de cartas sin quedarse atrapado.
    */
   touchTilt?: boolean;
+  /** Anima el marco y el aura de los niveles 4-5 (vista ampliada y vitrina; en listas van quietos) */
+  levelMotion?: boolean;
   className?: string;
 }
 
@@ -42,7 +44,7 @@ const IMAGE_SIZES = { sm: '120px', md: '170px', lg: '260px', xl: '(max-width: 64
  * Carta coleccionable: marco por rareza y brillo holográfico que sigue al
  * ratón o al dedo. Las épicas y míticas brillan más y llevan destellos.
  */
-export function HoloCard({ card, copies, isNew, size = 'md', flat = false, onClick, selected, touchTilt = false, className }: HoloCardProps): React.JSX.Element {
+export function HoloCard({ card, copies, isNew, size = 'md', flat = false, onClick, selected, touchTilt = false, levelMotion = false, className }: HoloCardProps): React.JSX.Element {
   const ref = useRef<HTMLDivElement>(null);
   const frame = useRef<number | null>(null);
   const style = RARITY_STYLES[card.rarity];
@@ -53,6 +55,10 @@ export function HoloCard({ card, copies, isNew, size = 'md', flat = false, onCli
   const frameColor = season?.color ?? style.color;
   const frameAccent = season?.accent ?? style.accent;
   const small = size === 'sm';
+  // Nivel de la copia (solo cartas de personaje): 2 pulida · 3 brillante · 4 radiante · 5 despertada
+  const level = card.kind === 'character' ? Math.min(5, Math.max(1, Math.trunc(card.level ?? 1))) : 1;
+  const awakened = level >= 5;
+  const holo = flat ? 0 : level >= 3 ? Math.max(style.holo, 0.6) : style.holo;
   const subtitle = champ
     ? champ.muse
       ? `${champ.muse.name} · ${champ.muse.anime}`
@@ -101,15 +107,17 @@ export function HoloCard({ card, copies, isNew, size = 'md', flat = false, onCli
         onPointerLeave={reset}
         onPointerUp={(e) => e.pointerType === 'touch' && reset()}
         onPointerCancel={reset}
+        data-level={level > 1 ? level : undefined}
+        data-motion={levelMotion && !flat ? 'true' : undefined}
         className={cn('holo-card relative aspect-[5/7] w-full rounded-[14px] p-[3px]', flat && 'pointer-events-auto')}
         style={
           {
-            '--holo': flat ? 0 : style.holo,
+            '--holo': holo,
             '--c1': frameColor,
             '--c2': frameAccent,
             boxShadow: selected
               ? `0 0 0 3px hsl(74 90% 58%), 0 18px 40px -14px rgb(0 0 0 / 0.9)`
-              : card.rarity === 'mythic' || card.rarity === 'epic'
+              : level >= 4 || card.rarity === 'mythic' || card.rarity === 'epic'
                 ? `0 0 26px -6px ${frameColor}, 0 18px 40px -14px rgb(0 0 0 / 0.9)`
                 : '0 18px 40px -16px rgb(0 0 0 / 0.85)',
             // 'none' solo en la vista ampliada: en filas y álbum el dedo desliza
@@ -117,15 +125,16 @@ export function HoloCard({ card, copies, isNew, size = 'md', flat = false, onCli
           } as React.CSSProperties
         }
       >
+        {awakened && <span aria-hidden="true" className="card-aura pointer-events-none absolute -inset-[6px] rounded-[18px]" />}
         <span aria-hidden="true" className="holo-frame absolute inset-0 rounded-[14px]" />
         <Tag
           type={onClick ? 'button' : undefined}
           onClick={onClick}
-          aria-label={onClick ? `${card.name}, ${champ ? 'carta de campeón' : style.label}` : undefined}
+          aria-label={onClick ? `${card.name}, ${champ ? 'carta de campeón' : style.label}${level > 1 ? `, nivel ${level}` : ''}` : undefined}
           aria-pressed={onClick && selected !== undefined ? selected : undefined}
           className="relative flex h-full w-full flex-col overflow-hidden rounded-[11px] bg-[#11141b] text-left"
         >
-          <span className="relative block flex-1 overflow-hidden">
+          <span className={cn('block overflow-hidden', awakened ? 'absolute inset-0' : 'relative flex-1')}>
             {card.imageUrl ? (
               <Image
                 src={card.imageUrl}
@@ -163,7 +172,7 @@ export function HoloCard({ card, copies, isNew, size = 'md', flat = false, onCli
             {!flat && (
               <>
                 <span aria-hidden="true" className="holo-shine pointer-events-none absolute inset-0" />
-                {(card.rarity === 'epic' || card.rarity === 'mythic') && (
+                {(card.rarity === 'epic' || card.rarity === 'mythic' || level >= 3) && (
                   <span aria-hidden="true" className="holo-sparkle pointer-events-none absolute inset-0" />
                 )}
                 <span aria-hidden="true" className="holo-glare pointer-events-none absolute inset-0" />
@@ -185,6 +194,25 @@ export function HoloCard({ card, copies, isNew, size = 'md', flat = false, onCli
               )}
               {isNew && <span className="rounded-md bg-white px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-ink">Nueva</span>}
             </span>
+            {level > 1 && (
+              <span
+                className={cn('absolute z-10 flex items-center gap-[1px] rounded-md bg-black/70 px-1 py-0.5', awakened ? 'bottom-[46px] left-1.5' : 'bottom-1.5 left-1.5', small && awakened && 'bottom-[38px]')}
+                title={`Nivel ${level} · ${LEVEL_NAMES[level]}`}
+              >
+                <span className="sr-only">
+                  Nivel {level}, {LEVEL_NAMES[level]}
+                </span>
+                {Array.from({ length: level }, (_, i) => (
+                  <Star key={i} aria-hidden="true" className={cn('fill-current', small ? 'h-2 w-2' : 'h-2.5 w-2.5', awakened ? 'text-orange-300' : level >= 4 ? 'text-amber-300' : 'text-slate-100')} />
+                ))}
+              </span>
+            )}
+            {awakened && !small && (
+              <span className="absolute right-1.5 top-8 z-10 inline-flex items-center gap-0.5 rounded-md bg-gradient-to-r from-orange-500 to-amber-400 px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wider text-ink">
+                <Flame className="h-2.5 w-2.5" aria-hidden="true" />
+                Despertada
+              </span>
+            )}
             {champ && champ.edition > 0 && !(copies && copies > 1) ? (
               <span className="absolute right-1.5 top-1.5 rounded-md bg-black/70 px-1.5 py-0.5 text-[10px] font-bold text-white tabular" title={`Edición n.º ${champ.edition}`}>
                 #{champ.edition}
@@ -194,7 +222,10 @@ export function HoloCard({ card, copies, isNew, size = 'md', flat = false, onCli
               <span className="absolute right-1.5 top-1.5 rounded-md bg-black/75 px-1.5 py-0.5 text-[10px] font-bold text-white tabular">x{copies}</span>
             ) : null}
           </span>
-          <span className="block border-t px-2 py-1.5" style={{ borderColor: `${frameColor}55` }}>
+          <span
+            className={cn('block border-t px-2 py-1.5', awakened && 'relative mt-auto border-transparent bg-gradient-to-t from-black/95 via-black/80 to-black/40 pt-3')}
+            style={awakened ? undefined : { borderColor: `${frameColor}55` }}
+          >
             <span className={cn('block truncate font-display font-bold text-white', size === 'sm' ? 'text-[11px]' : size === 'xl' ? 'text-base' : 'text-[13px]')}>
               {champ && size !== 'xl' ? `Campeón de ${MONTH_NAMES[champ.month - 1]}` : card.name}
             </span>

@@ -246,6 +246,7 @@ export function CromosHome({ initialState, initialCollection, initialShowcase, i
           cards={collection}
           initialShowcase={initialShowcase}
           sets={sets}
+          coins={state.coins}
           onCardsChange={(next, coins) => {
             setCollection(next);
             if (typeof coins === 'number') setState((st) => ({ ...st, coins }));

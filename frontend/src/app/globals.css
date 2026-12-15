@@ -687,3 +687,50 @@
 @media (prefers-reduced-motion: reduce) {
   .pack-float, .pack-shake { animation: none; }
 }
+
+/* ─── Cromos: niveles de la carta (data-level en .holo-card) ─────────────
+   2 pulida: borde metálico · 3 brillante: más brillo (en el componente)
+   4 radiante: marco dorado que se mueve · 5 despertada: aura de chakra.
+   Solo se mueven con data-motion (vista ampliada y vitrina) y nunca con
+   movimiento reducido. */
+.holo-card[data-level='2'] .holo-frame,
+.holo-card[data-level='3'] .holo-frame {
+  background:
+    linear-gradient(115deg, transparent 30%, rgb(255 255 255 / 0.55) 45%, transparent 60%),
+    linear-gradient(135deg, var(--c1), #e8ecf4 50%, var(--c1));
+}
+.holo-card[data-level='4'] .holo-frame,
+.holo-card[data-level='5'] .holo-frame {
+  background: linear-gradient(120deg, #8a5a12, #ffd86b 25%, #fff3c4 35%, #e0a526 50%, #ffd86b 70%, #8a5a12);
+  background-size: 250% 250%;
+}
+.holo-card[data-motion='true'][data-level='4'] .holo-frame,
+.holo-card[data-motion='true'][data-level='5'] .holo-frame {
+  animation: card-frame-shift 4s linear infinite;
+}
+.holo-card[data-level='5'] .holo-frame {
+  background: linear-gradient(120deg, #7a1d05, #ff7a18 22%, #ffd86b 35%, #ff4d00 52%, #ffb347 70%, #7a1d05);
+  background-size: 250% 250%;
+}
+.card-aura {
+  background: radial-gradient(closest-side, rgb(255 122 24 / 0.55), rgb(255 77 0 / 0.25) 60%, transparent);
+  filter: blur(8px);
+  z-index: -1;
+}
+.holo-card[data-motion='true'] .card-aura {
+  animation: card-aura-pulse 2.6s ease-in-out infinite;
+}
+@keyframes card-frame-shift {
+  0% { background-position: 0% 50%; }
+  100% { background-position: 250% 50%; }
+}
+@keyframes card-aura-pulse {
+  0%, 100% { opacity: 0.55; transform: scale(0.98); }
+  50% { opacity: 1; transform: scale(1.03); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .holo-card .holo-frame,
+  .card-aura {
+    animation: none !important;
+  }
+}

@@ -5,10 +5,11 @@ import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { RARITY_STYLES } from '@/lib/cromos/rarity';
+import { LEVEL_NAMES, RARITY_STYLES } from '@/lib/cromos/rarity';
 import { SEASON_STYLES } from '@/lib/cromos/champion';
-import type { CardView, OwnedCard, RecycleResult } from '@/lib/cromos/types';
+import type { CardView, LevelUpResult, OwnedCard, RecycleResult } from '@/lib/cromos/types';
 import { RecycleOne } from './RecycleDialog';
+import { LevelUpPanel } from './LevelUpPanel';
 import { HoloCard } from './HoloCard';
 
 export type LightboxCard = CardView & { copies?: number; obtainedAt?: string };
@@ -29,6 +30,8 @@ export function CardLightbox({
   onIndex,
   onClose,
   onRecycled,
+  onLeveled,
+  coins,
 }: {
   cards: LightboxCard[];
   index: number | null;
@@ -36,6 +39,10 @@ export function CardLightbox({
   onClose: () => void;
   /** Si se pasa, las cartas con copias repetidas se pueden reciclar desde aquí (álbum) */
   onRecycled?: (cardId: number, res: RecycleResult) => void;
+  /** Si se pasa (álbum), tus cartas se pueden subir de nivel desde aquí */
+  onLeveled?: (cardId: number, res: LevelUpResult) => void;
+  /** Tus monedas, para enseñar si te llega para subir de nivel */
+  coins?: number;
 }): React.JSX.Element | null {
   const reduce = useReducedMotion();
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -75,7 +82,8 @@ export function CardLightbox({
           role="dialog"
           aria-modal="true"
           aria-label={`${card.name}, carta ${style.label.toLowerCase()}`}
-          className="fixed inset-0 z-[90] flex flex-col items-center justify-center bg-black/85 px-4 pb-[max(env(safe-area-inset-bottom),1rem)] pt-[max(env(safe-area-inset-top),1rem)] backdrop-blur-md"
+          style={{ justifyContent: 'safe center' }}
+          className="fixed inset-0 z-[90] flex flex-col items-center justify-center overflow-y-auto overscroll-contain bg-black/85 px-4 pb-[max(env(safe-area-inset-bottom),1rem)] pt-[max(env(safe-area-inset-top),1rem)] backdrop-blur-md"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ duration: 0.15 }}
@@ -102,7 +110,7 @@ export function CardLightbox({
                 transition={{ type: 'spring', stiffness: 260, damping: 24 }}
                 style={{ transformPerspective: 900, filter: card.rarity === 'epic' || card.rarity === 'mythic' ? `drop-shadow(0 0 30px ${style.accent}77)` : undefined }}
               >
-                <HoloCard card={card} copies={card.copies} size="xl" touchTilt />
+                <HoloCard card={card} copies={card.copies} size="xl" touchTilt levelMotion />
               </motion.div>
             </AnimatePresence>
             <NavButton dir="next" disabled={index! >= cards.length - 1} onClick={() => onIndex(index! + 1)} className="hidden sm:flex" />
@@ -136,9 +144,17 @@ export function CardLightbox({
                 {card.champion ? 'Campeón · ' : ''}
                 {style.label}
               </span>
+              {card.kind === 'character' && (card.level ?? 1) > 1 ? (
+                <span className="rounded-md bg-white/10 px-2 py-0.5 font-bold text-white">
+                  Nv. {card.level} · {LEVEL_NAMES[card.level ?? 1]}
+                </span>
+              ) : null}
               {card.copies ? <span className="text-slate-300">{card.copies === 1 ? '1 copia' : `${card.copies} copias`}</span> : null}
               {date && <span className="text-slate-400">· desde el {date}</span>}
             </p>
+            {onLeveled && card.kind === 'character' && card.copies && card.obtainedAt ? (
+              <LevelUpPanel card={card as OwnedCard} coins={coins ?? 0} onDone={onLeveled} />
+            ) : null}
             {onRecycled && card.copies && card.copies > 1 && card.kind === 'character' && card.obtainedAt ? (
               <RecycleOne card={card as OwnedCard} onDone={onRecycled} />
             ) : null}

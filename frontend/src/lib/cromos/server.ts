@@ -10,7 +10,7 @@ import { grantChampionPrize } from './podium';
 import { COINS_PER_CORRECT_ANSWER, COINS_PER_RETO, LEVEL_TIER, MAX_REDEEMS_PER_DAY, PACKS, RARITIES, RARITY_RANK, SHOWCASE_SLOTS, type PackType, type Rarity } from './rarity';
 import { parseEdition } from './champion';
 import { refreshOwnedChampionCards } from './champion-server';
-import type { CardView, CromosState, OpenPackResult, OwnedCard, PackView, RecycleResult } from './types';
+import type { CardView, CromosState, LevelUpResult, OpenPackResult, OwnedCard, PackView, RecycleResult } from './types';
 
 /* Las tablas de cromos no están en los tipos generados de Supabase */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -391,12 +391,12 @@ export async function redeemPack(me: number, type: PackType): Promise<{ ok: bool
 export async function getCollection(me: number): Promise<OwnedCard[]> {
   const { data } = await db()
     .from('user_cards')
-    .select(`copies, last_obtained_at, card:card_definitions(${DEF_COLUMNS})`)
+    .select(`copies, level, last_obtained_at, card:card_definitions(${DEF_COLUMNS})`)
     .eq('anilist_id', me)
     .order('last_obtained_at', { ascending: false })
     .limit(2000);
-  return ((data ?? []) as Array<{ copies: number; last_obtained_at: string; card: DefinitionRow | null }>).flatMap((r) =>
-    r.card && hasRealImage(r.card.image_url) ? [{ ...toView(r.card), copies: r.copies, obtainedAt: r.last_obtained_at }] : []
+  return ((data ?? []) as Array<{ copies: number; level: number | null; last_obtained_at: string; card: DefinitionRow | null }>).flatMap((r) =>
+    r.card && hasRealImage(r.card.image_url) ? [{ ...toView(r.card), copies: r.copies, level: r.level ?? 1, obtainedAt: r.last_obtained_at }] : []
   );
 }
 
@@ -410,9 +410,19 @@ export async function getShowcases(userIds: number[]): Promise<Map<number, CardV
     .select(`anilist_id, slot, card:card_definitions(${DEF_COLUMNS})`)
     .in('anilist_id', ids)
     .order('slot', { ascending: true });
-  for (const r of (data ?? []) as Array<{ anilist_id: number; card: DefinitionRow | null }>) {
-    if (!r.card || !hasRealImage(r.card.image_url)) continue;
-    out.set(r.anilist_id, [...(out.get(r.anilist_id) ?? []), toView(r.card)]);
+  const rows = ((data ?? []) as Array<{ anilist_id: number; card: DefinitionRow | null }>).filter((r) => r.card && hasRealImage(r.card.image_url));
+  // Nivel de cada carta fijada (el de la copia de su dueño): una consulta pequeña más
+  const levels = new Map<string, number>();
+  if (rows.length) {
+    const { data: lv } = await db()
+      .from('user_cards')
+      .select('anilist_id, card_id, level')
+      .in('anilist_id', Array.from(new Set(rows.map((r) => r.anilist_id))))
+      .in('card_id', Array.from(new Set(rows.map((r) => r.card!.id))));
+    for (const l of (lv ?? []) as Array<{ anilist_id: number; card_id: number; level: number | null }>) levels.set(`${l.anilist_id}:${l.card_id}`, l.level ?? 1);
+  }
+  for (const r of rows) {
+    out.set(r.anilist_id, [...(out.get(r.anilist_id) ?? []), { ...toView(r.card!), level: levels.get(`${r.anilist_id}:${r.card!.id}`) ?? 1 }]);
   }
   return out;
 }
@@ -484,4 +494,34 @@ export async function recycleAllDuplicates(me: number, requestId: string): Promi
     return { ok: false, error: 'No se pudo reciclar. Tus cartas siguen igual.' };
   }
   return toRecycleResult(data as RecycleRow);
+}
+
+// ─── Subir de nivel un cromo ──────────────────────────────────────────────
+// Todo lo decide level_up_card (supabase_migration_cromos_v4.sql): coste,
+// copias, monedas y una clave única por petición para no cobrar dos veces.
+
+const LEVEL_ERRORS: Record<string, string> = {
+  not_owned: 'Esa carta no es tuya.',
+  max: 'Esta carta ya está al nivel máximo.',
+  blocked: 'Las cartas exclusivas de campeón no suben de nivel.',
+  not_enough: 'Te faltan copias repetidas de esta carta.',
+  no_coins: 'No tienes monedas suficientes.',
+  invalid: 'No se pudo subir de nivel esa carta.',
+};
+
+type LevelRow = { status?: string; level?: number; copies?: number; spent?: number; coins?: number };
+
+export async function levelUpCard(me: number, cardId: number, requestId: string, useCoins: boolean): Promise<LevelUpResult> {
+  const id = String(requestId ?? '').toLowerCase();
+  if (!UUID_RE.test(id) || !Number.isSafeInteger(cardId) || cardId <= 0) return { ok: false, error: LEVEL_ERRORS.invalid };
+  const { data, error } = await db().rpc('level_up_card', { p_user: me, p_card: cardId, p_key: `mejora:${id}`, p_allow_coins: Boolean(useCoins) });
+  if (error) {
+    console.warn('[cromos] subir de nivel:', error.message);
+    return { ok: false, error: 'No se pudo subir de nivel. Tu carta sigue igual.' };
+  }
+  const row = (data ?? null) as LevelRow | null;
+  const status = row?.status ?? 'invalid';
+  // La misma petición ya se cobró: se devuelve cómo quedó, sin cobrar otra vez
+  if (status === 'ok' || status === 'already') return { ok: true, level: row?.level, copiesLeft: row?.copies, spent: row?.spent ?? 0, coins: row?.coins };
+  return { ok: false, error: LEVEL_ERRORS[status] ?? LEVEL_ERRORS.invalid };
 }

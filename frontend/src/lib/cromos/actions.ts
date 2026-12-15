@@ -3,10 +3,10 @@
 // Acciones de cromos para el navegador. La identidad sale siempre de la
 // sesión verificada: el navegador nunca dice quién es ni qué carta le toca.
 import { getVerifiedAniListId } from '@/lib/session-server';
-import { getCollection, getCromosState, openPack, recycleAllDuplicates, recycleDuplicates, redeemPack, setShowcase } from './server';
+import { getCollection, getCromosState, levelUpCard, openPack, recycleAllDuplicates, recycleDuplicates, redeemPack, setShowcase } from './server';
 import type { PackType } from './rarity';
 import { getSetProgress } from './sets';
-import type { CollectionSets, CromosState, OpenPackResult, OwnedCard, RecycleResult } from './types';
+import type { CollectionSets, CromosState, LevelUpResult, OpenPackResult, OwnedCard, RecycleResult } from './types';
 
 const NOT_LOGGED = 'Entra con tu cuenta para ver tus cromos.';
 
@@ -70,5 +70,21 @@ export async function getSetProgressAction(): Promise<CollectionSets> {
   } catch (e) {
     console.warn('[cromos] sets:', e instanceof Error ? e.message : e);
     return { sets: [], newlyCompleted: [] };
+  }
+}
+
+/**
+ * Sube un nivel una carta tuya. requestId lo genera el navegador una vez por
+ * confirmación: repetir la petición no cobra dos veces. useCoins: pagar con
+ * monedas las copias que falten (solo desde el Nv. 3).
+ */
+export async function levelUpCardAction(input: { requestId: string; cardId: number; useCoins?: boolean }): Promise<LevelUpResult> {
+  const me = await getVerifiedAniListId();
+  if (!me) return { ok: false, error: NOT_LOGGED };
+  try {
+    return await levelUpCard(me, Number(input?.cardId), String(input?.requestId ?? ''), Boolean(input?.useCoins));
+  } catch (e) {
+    console.warn('[cromos] subir de nivel:', e instanceof Error ? e.message : e);
+    return { ok: false, error: 'No se pudo subir de nivel. Tu carta sigue igual.' };
   }
 }

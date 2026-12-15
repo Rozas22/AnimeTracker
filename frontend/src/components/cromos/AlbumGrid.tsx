@@ -5,7 +5,7 @@ import { Check, Pin, Recycle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { setShowcaseAction } from '@/lib/cromos/actions';
 import { RARITIES, RARITY_RANK, RARITY_STYLES, SHOWCASE_SLOTS, type Rarity } from '@/lib/cromos/rarity';
-import type { OwnedCard, RecycleResult } from '@/lib/cromos/types';
+import type { LevelUpResult, OwnedCard, RecycleResult } from '@/lib/cromos/types';
 import { RecycleAllDialog, duplicatesOf } from './RecycleDialog';
 import { CollectionProgress } from './CollectionProgress';
 import type { SetProgress } from '@/lib/cromos/types';
@@ -13,7 +13,7 @@ import { HoloCard } from './HoloCard';
 import { CardLightbox } from './CardLightbox';
 import { ShowcaseGallery } from './ShowcaseGallery';
 
-type Sort = 'recent' | 'rarity' | 'name';
+type Sort = 'recent' | 'rarity' | 'name' | 'level';
 
 /**
  * Álbum: tus cartas filtrables por rareza y anime, y la vitrina (hasta 3
@@ -24,7 +24,10 @@ export function AlbumGrid({
   initialShowcase,
   onCardsChange,
   sets = [],
+  coins = 0,
 }: {
+  /** Tus monedas (para subir de nivel) */
+  coins?: number;
   sets?: SetProgress[];
   cards: OwnedCard[];
   initialShowcase: number[];
@@ -35,7 +38,9 @@ export function AlbumGrid({
   const [anime, setAnime] = useState<string>('all');
   const [sort, setSort] = useState<Sort>('recent');
   /** Carta del álbum abierta en grande */
-  const [zoom, setZoom] = useState<number | null>(null);
+  // Se guarda el id (no la posición): al subir de nivel o reciclar, la lista
+  // puede reordenarse y la vista ampliada debe seguir en la misma carta
+  const [zoomId, setZoomId] = useState<number | null>(null);
   const [showcase, setShowcase] = useState<number[]>(initialShowcase);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<number[]>(initialShowcase);
@@ -53,6 +58,15 @@ export function AlbumGrid({
   const recycledOne = (cardId: number, res: RecycleResult): void => {
     onCardsChange?.(cards.map((c) => (c.id === cardId && typeof res.copiesLeft === 'number' ? { ...c, copies: res.copiesLeft } : c)), res.coins);
     setMessage(res.gained ? `+${res.gained} monedas por reciclar ${res.recycled === 1 ? '1 copia' : `${res.recycled} copias`}.` : null);
+  };
+
+  const leveled = (cardId: number, res: LevelUpResult): void => {
+    const card = cards.find((c) => c.id === cardId);
+    onCardsChange?.(
+      cards.map((c) => (c.id === cardId ? { ...c, level: res.level ?? c.level, copies: typeof res.copiesLeft === 'number' ? res.copiesLeft : c.copies } : c)),
+      res.coins
+    );
+    if (card && res.level) setMessage(`¡${card.name} sube a Nv. ${res.level}!${res.spent ? ` (−${res.spent} monedas)` : ''}`);
   };
 
   const animes = useMemo(() => {
@@ -77,8 +91,13 @@ export function AlbumGrid({
     const sorted = [...list];
     if (sort === 'rarity') sorted.sort((a, b) => RARITY_RANK[b.rarity] - RARITY_RANK[a.rarity] || a.name.localeCompare(b.name, 'es'));
     if (sort === 'name') sorted.sort((a, b) => a.name.localeCompare(b.name, 'es'));
+    if (sort === 'level') sorted.sort((a, b) => (b.level ?? 1) - (a.level ?? 1) || RARITY_RANK[b.rarity] - RARITY_RANK[a.rarity] || a.name.localeCompare(b.name, 'es'));
     return sorted;
   }, [cards, rarity, anime, sort]);
+  const zoomIndex = zoomId === null ? null : (() => {
+    const i = visible.findIndex((c) => c.id === zoomId);
+    return i < 0 ? null : i;
+  })();
 
   const byId = useMemo(() => new Map(cards.map((c) => [c.id, c])), [cards]);
 
@@ -227,6 +246,7 @@ export function AlbumGrid({
             <option value="recent">Más recientes</option>
             <option value="rarity">Por rareza</option>
             <option value="name">Por nombre</option>
+            <option value="level">Por nivel</option>
           </select>
         </div>
       </div>
@@ -240,7 +260,7 @@ export function AlbumGrid({
                 card={c}
                 copies={c.copies}
                 className="!w-full"
-                onClick={editing ? () => toggle(c.id) : () => setZoom(i)}
+                onClick={editing ? () => toggle(c.id) : () => setZoomId(c.id)}
                 selected={editing ? picked : undefined}
               />
               {editing && picked && (
@@ -253,7 +273,7 @@ export function AlbumGrid({
         })}
       </div>
       {visible.length === 0 && <p className="text-sm text-slate-400">No hay cartas con ese filtro.</p>}
-      <CardLightbox cards={visible} index={zoom} onIndex={setZoom} onClose={() => setZoom(null)} onRecycled={onCardsChange ? recycledOne : undefined} />
+      <CardLightbox cards={visible} index={zoomIndex} onIndex={(i) => setZoomId(visible[i]?.id ?? null)} onClose={() => setZoomId(null)} onRecycled={onCardsChange ? recycledOne : undefined} onLeveled={onCardsChange ? leveled : undefined} coins={coins} />
     </div>
   );
 }

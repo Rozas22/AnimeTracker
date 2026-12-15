@@ -201,8 +201,9 @@ export function NavigationShell({
                 alt="KuramaTracker"
                 fill
                 sizes="40px"
+                // Sin priority/eager: hay dos logos (escritorio y móvil) y uno siempre
+                // está oculto; precargarlo daba el aviso de "preload no usado"
                 className="object-contain"
-                priority
               />
             </div>
             <div className="flex flex-col">
@@ -325,8 +326,9 @@ export function NavigationShell({
                 alt="KuramaTracker"
                 fill
                 sizes="32px"
+                // Sin priority/eager: hay dos logos (escritorio y móvil) y uno siempre
+                // está oculto; precargarlo daba el aviso de "preload no usado"
                 className="object-contain"
-                priority
               />
             </div>
             <span className="font-display text-base font-bold tracking-tight text-white">

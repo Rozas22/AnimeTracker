@@ -98,6 +98,11 @@ export function PackViewer3D({ type, interactive = true, torn = false, tearProgr
       setMode('fallback');
       return;
     }
+    // Sin modelo subido no se pide nada al servidor
+    if (!pack.model) {
+      setMode('fallback');
+      return;
+    }
     void checkModel(pack.model)
       .then((ok) => (ok ? loadModelViewer() : false))
       .then((ok) => alive && setMode(ok ? '3d' : 'fallback'));
@@ -123,7 +128,7 @@ export function PackViewer3D({ type, interactive = true, torn = false, tearProgr
       >
         <model-viewer
           ref={viewer}
-          src={pack.model}
+          src={pack.model ?? undefined}
           alt={pack.label}
           camera-controls={(interactive && !torn) || undefined}
           auto-rotate
@@ -271,6 +276,11 @@ export function PackArt({
   // Si hay imagen del sobre subida (.webp), se usa esa en vez del dibujo
   const [posterOk, setPosterOk] = useState(false);
   useEffect(() => {
+    // Sin imagen subida no se pide nada al servidor
+    if (!pack.poster) {
+      setPosterOk(false);
+      return;
+    }
     let alive = true;
     const img = new window.Image();
     img.onload = () => alive && setPosterOk(true);
@@ -309,7 +319,7 @@ export function PackArt({
         <motion.div className="relative h-full w-full" style={{ rotateX: rotX, rotateY: rotY, transformStyle: 'preserve-3d', filter: `drop-shadow(0 18px 28px rgb(0 0 0 / 0.55)) drop-shadow(0 0 22px ${t.glow}55)` }}>
           {posterOk ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={pack.poster} alt="" onError={() => setPosterOk(false)} className="h-full w-full object-contain" />
+            <img src={pack.poster ?? undefined} alt="" onError={() => setPosterOk(false)} className="h-full w-full object-contain" />
           ) : (
             <>
               {/* Cuerpo del sobre */}

@@ -523,5 +523,8 @@ export async function levelUpCard(me: number, cardId: number, requestId: string,
   const status = row?.status ?? 'invalid';
   // La misma petición ya se cobró: se devuelve cómo quedó, sin cobrar otra vez
   if (status === 'ok' || status === 'already') return { ok: true, level: row?.level, copiesLeft: row?.copies, spent: row?.spent ?? 0, coins: row?.coins };
+  // 'invalid' con datos válidos suele ser la base de datos con otra versión de
+  // level_up_card (p. ej. una que espera otra clave): que quede en los logs
+  if (status === 'invalid' || !LEVEL_ERRORS[status]) console.warn('[cromos] level_up_card respondió', status, 'para la carta', cardId);
   return { ok: false, error: LEVEL_ERRORS[status] ?? LEVEL_ERRORS.invalid };
 }

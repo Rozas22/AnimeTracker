@@ -3,6 +3,7 @@
 import React, { useMemo, useState, useTransition } from 'react';
 import Link from 'next/link';
 import { saveProgress } from '@/lib/anilist/client-save';
+import { dateFormat, useClientTimeZone } from '@/lib/time/zone';
 import { AnimeDetailModal } from '@/components/anime/AnimeDetailModal';
 import { PosterRow } from './PosterRow';
 import { PosterTile } from './PosterTile';
@@ -22,13 +23,11 @@ export interface HomeWallProps {
 }
 
 const TILE = 'w-[38vw] max-w-[172px] sm:w-[172px]';
-const wdFmt = new Intl.DateTimeFormat('es-ES', { weekday: 'short' });
-const hmFmt = new Intl.DateTimeFormat('es-ES', { hour: '2-digit', minute: '2-digit' });
-/** "Dom 15:00" */
-function shortWhen(unixSeconds: number): string {
+/** "Dom 15:00" en la zona indicada (ver useClientTimeZone) */
+function shortWhen(unixSeconds: number, timeZone: string): string {
   const d = new Date(unixSeconds * 1000);
-  const wd = wdFmt.format(d).replace('.', '');
-  return `${wd.charAt(0).toUpperCase()}${wd.slice(1)} ${hmFmt.format(d)}`;
+  const wd = dateFormat(timeZone, { weekday: 'short' }).format(d).replace('.', '');
+  return `${wd.charAt(0).toUpperCase()}${wd.slice(1)} ${dateFormat(timeZone, { hour: '2-digit', minute: '2-digit' }).format(d)}`;
 }
 
 function titleOf(media: Media): string {
@@ -63,6 +62,7 @@ export function HomeWall({ entries: initialEntries, schedules, anilistUserId, af
   const [modal, setModal] = useState<{ media: Media; entry: MediaListEntry | null } | null>(null);
   const [isPending, startTransition] = useTransition();
   const [busyId, setBusyId] = useState<number | null>(null);
+  const tz = useClientTimeZone();
 
   const byMediaId = useMemo(() => new Map(entries.map((e) => [e.mediaId, e])), [entries]);
 
@@ -166,10 +166,10 @@ export function HomeWall({ entries: initialEntries, schedules, anilistUserId, af
                 tint={e.media.coverImage.color}
                 meta={
                   i === 0 && next
-                    ? `Ep ${e.progress}${total ? ` de ${total}` : ''} · el ep ${next.episode} sale el ${shortWhen(next.airingAt).toLowerCase()}`
+                    ? `Ep ${e.progress}${total ? ` de ${total}` : ''} · el ep ${next.episode} sale el ${shortWhen(next.airingAt, tz).toLowerCase()}`
                     : `Ep ${e.progress}${total ? ` de ${total}` : ''}`
                 }
-                badge={i === 0 ? 'Continúa aquí' : next ? shortWhen(next.airingAt) : undefined}
+                badge={i === 0 ? 'Continúa aquí' : next ? shortWhen(next.airingAt, tz) : undefined}
                 badgeTone={next ? 'live' : 'neutral'}
                 score={e.score}
                 progress={progressOf(e)}
@@ -199,7 +199,7 @@ export function HomeWall({ entries: initialEntries, schedules, anilistUserId, af
                 title={titleOf(s.media)}
                 coverUrl={coverOf(s.media)}
                 tint={s.media.coverImage.color}
-                badge={shortWhen(s.airingAt)}
+                badge={shortWhen(s.airingAt, tz)}
                 badgeTone={soon ? 'live' : 'neutral'}
                 meta={`Ep ${s.episode}${e ? (e.progress > 0 ? ` · llevas ${e.progress}` : ' · sin empezar') : ''}`}
                 onSelect={() => setModal({ media: s.media, entry: e })}

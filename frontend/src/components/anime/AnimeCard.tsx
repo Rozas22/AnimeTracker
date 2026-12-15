@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { PosterTile } from '@/components/wall/PosterTile';
+import { dateFormat, useClientTimeZone } from '@/lib/time/zone';
 import type { Media, MediaListEntry, MediaListStatus } from '@/types/anilist';
 
 export interface AnimeCardProps {
@@ -23,7 +24,6 @@ const LIST_MARK: Record<MediaListStatus, { label: string; tone: 'done' | 'watchi
   PLANNING: { label: 'Planeo ver', tone: 'neutral' },
 };
 
-const dayFmt = new Intl.DateTimeFormat('es-ES', { weekday: 'short', hour: '2-digit', minute: '2-digit' });
 
 /**
  * Cartel del catálogo y de Mi Lista: el mismo cartel 3D del Muro de Streaming
@@ -44,6 +44,8 @@ export function AnimeCard({
   const pct = entry ? (total && total > 0 ? Math.min(100, Math.round((progress / total) * 100)) : progress > 0 ? 50 : 0) : null;
   const score = entry && entry.score > 0 ? entry.score : media.averageScore ? media.averageScore / 10 : null;
   const next = media.nextAiringEpisode;
+  // Misma zona en servidor y primer render (evita errores de hidratación)
+  const tz = useClientTimeZone();
   const canIncrement = Boolean(entry && onQuickIncrement) && (total === null || progress < total);
 
   const meta = entry
@@ -57,7 +59,7 @@ export function AnimeCard({
       coverUrl={coverUrl}
       tint={media.coverImage.color}
       meta={meta}
-      badge={next ? `Ep ${next.episode} · ${dayFmt.format(new Date(next.airingAt * 1000))}` : undefined}
+      badge={next ? `Ep ${next.episode} · ${dateFormat(tz, { weekday: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(next.airingAt * 1000))}` : undefined}
       badgeTone={next ? 'live' : 'neutral'}
       mark={listStatus ? LIST_MARK[listStatus] : null}
       score={score}

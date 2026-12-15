@@ -42,9 +42,14 @@ export interface PackConfig {
   guaranteed: Rarity | null;
   /** Precio en monedas Kurama (null = no se puede canjear) */
   price: number | null;
-  /** Modelo 3D en /public/models y su imagen de reserva */
-  model: string;
-  poster: string;
+  /**
+   * Modelo 3D (.glb) e imagen (.webp) del sobre en /public/models. null =
+   * todavía no se han subido: se ve el sobre dibujado y no se pide nada (antes
+   * se pedían igual y cada sobre daba un 404 en la consola). Al subir los
+   * archivos, poner aquí su ruta, p. ej. '/models/sobre-estandar.glb'.
+   */
+  model: string | null;
+  poster: string | null;
 }
 
 export const PACKS: Record<PackType, PackConfig> = {
@@ -55,8 +60,8 @@ export const PACKS: Record<PackType, PackConfig> = {
     odds: { common: 70, rare: 24, epic: 5, mythic: 1 },
     guaranteed: 'rare',
     price: 100,
-    model: '/models/sobre-estandar.glb',
-    poster: '/models/sobre-estandar.webp',
+    model: null,
+    poster: null,
   },
   season: {
     label: 'Sobre de temporada',
@@ -65,8 +70,8 @@ export const PACKS: Record<PackType, PackConfig> = {
     odds: { common: 65, rare: 27, epic: 7, mythic: 1 },
     guaranteed: 'rare',
     price: 150,
-    model: '/models/sobre-temporada.glb',
-    poster: '/models/sobre-temporada.webp',
+    model: null,
+    poster: null,
   },
   epic: {
     label: 'Sobre épico',
@@ -75,8 +80,8 @@ export const PACKS: Record<PackType, PackConfig> = {
     odds: { common: 50, rare: 35, epic: 12, mythic: 3 },
     guaranteed: 'epic',
     price: 400,
-    model: '/models/sobre-epico.glb',
-    poster: '/models/sobre-epico.webp',
+    model: null,
+    poster: null,
   },
   mythic: {
     label: 'Sobre mítico Kurama',
@@ -85,8 +90,8 @@ export const PACKS: Record<PackType, PackConfig> = {
     odds: { common: 0, rare: 50, epic: 38, mythic: 12 },
     guaranteed: 'mythic',
     price: null,
-    model: '/models/sobre-mitico.glb',
-    poster: '/models/sobre-mitico.webp',
+    model: null,
+    poster: null,
   },
 };
 

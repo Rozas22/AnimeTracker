@@ -43,6 +43,10 @@
     {
       "path": "/api/cron-reset-monthly",
       "schedule": "0 0 1 * *"
+    },
+    {
+      "path": "/api/cron/notificaciones",
+      "schedule": "0 6 * * *"
     }
   ]
 }

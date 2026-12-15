@@ -14,6 +14,8 @@ import type { UserProfileRow, UserAchievementRow } from '@/types/database';
 import { ProfileCromos } from '@/components/cromos/ProfileCromos';
 import { getProfileCromos } from '@/lib/cromos/server';
 import { getVerifiedAniListId } from '@/lib/session-server';
+import { waitUntil } from '@vercel/functions';
+import { syncWatchlist } from '@/lib/notifications/server';
 
 const REAL_AVATAR_URL =
   'https://s4.anilist.co/file/anilistcdn/user/avatar/large/b7952169-aN2k8haFFNOq.png';
@@ -97,10 +99,22 @@ async function DashboardContent(): Promise<React.JSX.Element> {
     getWeeklyAiringScheduleAction(),
   ]);
 
-  const [collectionResult, cromos] = await Promise.all([
+  const mePromise = getVerifiedAniListId();
+  const [collectionResult, cromos, me] = await Promise.all([
     getUserAnimeCollectionAction({ userId: authData.anilistId }),
-    getVerifiedAniListId().then((me) => (me ? getProfileCromos(me).catch(() => null) : null)),
+    mePromise.then((id) => (id ? getProfileCromos(id).catch(() => null) : null)),
+    mePromise,
   ]);
+
+  // Series en Viendo / Planeado para los avisos de episodios (sin hacer esperar a la página)
+  if (me && me === authData.anilistId && collectionResult.data) {
+    const job = syncWatchlist(me, collectionResult.data).catch(() => undefined);
+    try {
+      waitUntil(job);
+    } catch {
+      /* fuera de Vercel la promesa sigue sola */
+    }
+  }
 
   // Los datos de ejemplo solo se usan en desarrollo local; en producción, si AniList
   // no responde, se muestra el perfil del usuario con las estadísticas a cero.

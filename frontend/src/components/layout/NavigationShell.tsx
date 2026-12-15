@@ -13,7 +13,6 @@ import {
   Swords,
   Trophy,
   BarChart3,
-  Bell,
   Settings,
   Sparkles,
   GalleryVerticalEnd,
@@ -24,6 +23,7 @@ import { cn } from '@/lib/utils';
 import { useSupabaseUser } from '@/hooks/useSupabaseUser';
 import { AnimeFrame } from '@/components/frames/AnimeFrame';
 import { GuestShell } from './GuestShell';
+import { NotificationBell } from '@/components/notifications/NotificationBell';
 import { useFrameMotionPref } from '@/lib/frames/motion';
 import { resolveUnifiedUserLevel, FRAME_STYLES, resolveDisplayFrame } from '@/lib/league';
 
@@ -274,14 +274,7 @@ export function NavigationShell({
             </Link>
 
             <div className="flex items-center gap-1 shrink-0">
-              <Link
-                href="/ajustes"
-                aria-label="Notificaciones y Avisos"
-                className="relative rounded-lg p-2 text-muted-foreground hover:bg-white/[0.06] hover:text-white transition-colors"
-              >
-                <Bell className="h-4 w-4" />
-                <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-kurama" />
-              </Link>
+              <NotificationBell className="rounded-lg p-2 text-muted-foreground hover:bg-white/[0.06] hover:text-white" />
               <a
                 href="/salir"
                 aria-label="Cerrar sesión"
@@ -362,6 +355,8 @@ export function NavigationShell({
             >
               <GalleryVerticalEnd className="h-4 w-4" />
             </Link>
+
+            <NotificationBell className="rounded-xl border border-transparent bg-card p-2 text-muted-foreground hover:text-white" />
 
             <Link
               href="/ajustes"

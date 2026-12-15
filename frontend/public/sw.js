@@ -2,7 +2,7 @@
 // v10: service worker para la app Next.js. Las navegaciones las gestiona el
 // navegador (redirecciones de login incluidas); solo se cachean los archivos
 // estáticos con hash de /_next/static/, que nunca cambian de contenido.
-const CACHE_VERSION = "v10";
+const CACHE_VERSION = "v11";
 const CACHE_NAME    = `kuramatracker-${CACHE_VERSION}`;
 
 // ─── INSTALL ─────────────────────────────────────────────────────────────────
@@ -51,7 +51,6 @@ self.addEventListener("fetch", (event) => {
 
 // ─── WEB PUSH NOTIFICATIONS ──────────────────────────────────────────────────
 self.addEventListener("push", (event) => {
-  console.log("[SW] Evento push recibido:", event);
   let data = {};
   if (event.data) {
     try {
@@ -61,41 +60,36 @@ self.addEventListener("push", (event) => {
     }
   }
 
-  const title = data.title || "🟢 ¡Anime en emisión!";
+  const title = data.title || "KuramaTracker";
   const options = {
-    body: data.body || "Un anime de tu lista de 'Planeado ver' ha comenzado a emitirse.",
-    icon: data.icon || "/icon-192.png",
+    body: data.body || "",
+    icon: "/icon-192.png",
     badge: "/icon-192.png",
     image: data.image || undefined,
-    data: {
-      url: data.url || "/",
-      animeId: data.animeId
-    },
+    data: { url: typeof data.url === "string" && data.url.startsWith("/") ? data.url : "/" },
     vibrate: [100, 50, 100],
-    tag: data.tag || `airing_${data.animeId || Date.now()}`,
-    renotify: true
+    tag: data.tag || "kurama",
+    renotify: true,
   };
 
   event.waitUntil(self.registration.showNotification(title, options));
 });
 
-// ─── CLICK EN NOTIFICACIÓN PUSH ──────────────────────────────────────────────
+// ─── CLICK EN NOTIFICACIÓN PUSH: abre (o enfoca) la app en la página del aviso ─
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const targetUrl = event.notification.data?.url || "/";
+  const target = new URL(event.notification.data?.url || "/", self.location.origin).href;
 
   event.waitUntil(
-    clients.matchAll({ type: "window", includeUncontrolled: true }).then((windowClients) => {
-      // Si la ventana ya está abierta, enfocarla
+    clients.matchAll({ type: "window", includeUncontrolled: true }).then(async (windowClients) => {
       for (const client of windowClients) {
-        if (client.url.includes(self.location.origin) && "focus" in client) {
-          return client.focus();
+        if (client.url.startsWith(self.location.origin) && "focus" in client) {
+          await client.focus();
+          if ("navigate" in client && client.url !== target) await client.navigate(target).catch(() => undefined);
+          return;
         }
       }
-      // Si no hay ventana abierta, abrirla
-      if (clients.openWindow) {
-        return clients.openWindow(targetUrl);
-      }
+      if (clients.openWindow) await clients.openWindow(target);
     })
   );
 });

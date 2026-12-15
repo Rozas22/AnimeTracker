@@ -8,7 +8,6 @@ import {
   RefreshCw,
   Shield,
   Eye,
-  Bell,
   CheckCircle2,
   Database,
   Award,
@@ -28,6 +27,7 @@ import {
   updateProfileVisibilityAction,
 } from '@/lib/anilist/actions';
 import { saveSelectedFrame } from '@/lib/frames/saveFrame';
+import { PushSettings } from '@/components/notifications/PushSettings';
 import { useFrameMotionPref, setFrameMotionPref, type FrameMotionPref } from '@/lib/frames/motion';
 import type { ProfileVisibility, UserProfileRow } from '@/types/database';
 
@@ -431,23 +431,7 @@ export function SettingsClientView({
             </div>
           </div>
 
-          <div className="bento-card p-6 space-y-3">
-            <div className="flex items-center gap-2.5">
-              <Bell className="h-4 w-4 text-emerald-400" />
-              <h2 className="font-display text-base font-bold text-white">
-                Notificaciones Push PWA
-              </h2>
-            </div>
-            <p className="text-xs text-muted-foreground leading-relaxed">
-              Recibe avisos automáticos cuando un anime de tu lista de{' '}
-              <strong className="text-slate-200">&quot;Planeado ver&quot;</strong>{' '}
-              cambie su estado a en emisión (`RELEASING`) en AniList.
-            </p>
-            <div className="pt-1 flex items-center gap-2 text-xs text-emerald-300 font-semibold">
-              <Shield className="h-4 w-4" />
-              <span>Service Worker v9 y Web Push activos</span>
-            </div>
-          </div>
+          <PushSettings />
 
           <Link href="/privacidad" className="bento-card flex items-center gap-2.5 p-6 text-sm font-semibold text-white transition-colors hover:text-kurama">
             <Shield className="h-4 w-4 text-kurama" aria-hidden="true" />

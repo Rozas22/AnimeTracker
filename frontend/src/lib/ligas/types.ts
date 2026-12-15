@@ -19,6 +19,8 @@ export interface LeagueRow {
   place: number;
   isMe: boolean;
   isOwner: boolean;
+  /** Perfil enlazable (solo si es público y no eres tú) */
+  profileId: number | null;
   /** Solo la recibe quien creó la liga, para poder expulsar */
   memberKey: string | null;
 }

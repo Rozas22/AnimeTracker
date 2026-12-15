@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useMemo, useId } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Flame, Medal, Search, Activity } from 'lucide-react';
+import Link from 'next/link';
 import { cn } from '@/lib/utils';
 import { AnimeFrame } from '@/components/frames/AnimeFrame';
 import { createClient } from '@/lib/supabase/client';
@@ -196,7 +197,9 @@ export function GroupRealtimeView({
                         </span>
                       </AnimeFrame>
                       <div className="min-w-0 flex-1">
-                        <p className="truncate font-display text-base font-semibold text-white">{name}</p>
+                        <Link href={`/u/${member.anilist_id}`} className="block truncate font-display text-base font-semibold text-white hover:text-kurama hover:underline">
+                          {name}
+                        </Link>
                         <p className="truncate text-xs text-muted-foreground tabular">
                           Nv. {levelData.computedLevel} · {levelData.userTitle}
                         </p>

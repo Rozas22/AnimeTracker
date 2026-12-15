@@ -392,7 +392,9 @@ export function ArenaClientView({
                   </AnimeFrame>
                   <div className="min-w-0">
                     <p className="flex items-center gap-2 truncate font-medium text-white">
-                      {player.username ?? `Usuario #${player.anilist_id}`}
+                      <Link href={`/u/${player.anilist_id}`} className="truncate hover:text-kurama hover:underline">
+                        {player.username ?? `Usuario #${player.anilist_id}`}
+                      </Link>
                       {isMe && <span className="rounded-md bg-white px-1.5 py-0.5 text-[10px] font-semibold text-ink">Tú</span>}
                       {crowns > 0 && (
                         <span className="inline-flex items-center gap-0.5 text-xs text-muted-foreground tabular">

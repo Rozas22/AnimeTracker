@@ -205,7 +205,19 @@ export function AlbumGrid({
         {(editing ? draft : showcase).length === 0 ? (
           <p className="mt-3 text-sm text-slate-400">Aún no has fijado ninguna carta.</p>
         ) : (
-          <ShowcaseGallery cards={(editing ? draft : showcase).flatMap((id) => (byId.get(id) ? [byId.get(id)!] : []))} size="sm" className="mt-1" />
+          <ShowcaseGallery
+            cards={(editing ? draft : showcase).flatMap((id) => (byId.get(id) ? [byId.get(id)!] : []))}
+            size="sm"
+            className="mt-1"
+            actions={{
+              coins,
+              onRecycled: onCardsChange ? recycledOne : undefined,
+              onLeveled: onCardsChange ? leveled : undefined,
+              onAdminLevel: adminMode && onCardsChange ? adminLeveled : undefined,
+              onEvolved: onCardsChange ? evolved : undefined,
+              onAdminSupreme: adminMode && onCardsChange ? adminSupreme : undefined,
+            }}
+          />
         )}
         {!editing && onTributeClaimed && (
           <ShowcaseTribute

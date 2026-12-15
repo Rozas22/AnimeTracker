@@ -187,6 +187,7 @@ export async function getLeagueDetail(me: number, leagueId: string): Promise<Lea
         isMe: m.anilist_id === me,
         isOwner: m.anilist_id === league.owner_id,
         memberKey: isOwner ? m.member_key : null,
+        profileId: m.anilist_id !== me && (people.get(m.anilist_id)?.profile_visibility ?? 'public') === 'public' ? m.anilist_id : null,
       };
     });
     rows.sort((a, b) => b.score - a.score || b.plays - a.plays);

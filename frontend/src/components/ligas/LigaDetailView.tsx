@@ -184,7 +184,13 @@ function Row({ row, canKick, confirming, busy, onAsk, onCancel, onKick }: {
         <span className={cn('w-7 shrink-0 text-center font-display font-bold tabular', row.place === 1 ? 'text-[#e3b341]' : 'text-muted-foreground')}>{row.place}</span>
         <span className="min-w-0 flex-1">
           <span className={cn('flex items-center gap-1.5 font-semibold', row.isMe ? 'text-kurama' : 'text-white')}>
-            <span className="truncate">{row.name}</span>
+            {row.profileId ? (
+              <Link href={`/u/${row.profileId}`} className="truncate hover:underline">
+                {row.name}
+              </Link>
+            ) : (
+              <span className="truncate">{row.name}</span>
+            )}
             {row.isOwner && <Crown className="h-3.5 w-3.5 shrink-0 text-[#e3b341]" aria-label="Creador de la liga" />}
             {row.isMe && <span className="shrink-0 text-xs font-medium text-muted-foreground">tú</span>}
           </span>

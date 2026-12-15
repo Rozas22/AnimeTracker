@@ -9,7 +9,20 @@ import { HoloCard } from './HoloCard';
  * Fila de cartas que se desliza con el dedo (encaja carta a carta) y abre
  * cada una en grande al tocarla. Se ven todas: nada de ancho fijo que corte.
  */
-export function ShowcaseGallery({ cards, size = 'md', className }: { cards: LightboxCard[]; size?: 'sm' | 'md'; className?: string }): React.JSX.Element | null {
+type LightboxActions = Omit<React.ComponentProps<typeof CardLightbox>, 'cards' | 'index' | 'onIndex' | 'onClose'>;
+
+export function ShowcaseGallery({
+  cards,
+  size = 'md',
+  className,
+  actions,
+}: {
+  cards: LightboxCard[];
+  size?: 'sm' | 'md';
+  className?: string;
+  /** Las mismas acciones que el álbum (subir nivel, evolucionar, Admin) para tus propias cartas */
+  actions?: LightboxActions;
+}): React.JSX.Element | null {
   const [open, setOpen] = useState<number | null>(null);
   if (!cards.length) return null;
   return (
@@ -29,7 +42,7 @@ export function ShowcaseGallery({ cards, size = 'md', className }: { cards: Ligh
           </li>
         ))}
       </ul>
-      <CardLightbox cards={cards} index={open} onIndex={setOpen} onClose={() => setOpen(null)} />
+      <CardLightbox {...actions} cards={cards} index={open} onIndex={setOpen} onClose={() => setOpen(null)} />
     </>
   );
 }

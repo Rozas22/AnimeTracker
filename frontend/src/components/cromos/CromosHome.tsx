@@ -9,6 +9,8 @@ import type { CollectionSets, CromosState, OwnedCard } from '@/lib/cromos/types'
 import { PackOpening } from './PackOpening';
 import { PackFallback } from './PackViewer3D';
 import { AlbumGrid } from './AlbumGrid';
+import { BattleHub } from './BattleHub';
+import type { BattleFriend, BattleHistoryItem } from '@/lib/cromos/battle-server';
 
 const PACK_ORDER: readonly PackType[] = ['mythic', 'epic', 'season', 'standard'];
 
@@ -16,13 +18,15 @@ export interface CromosHomeProps {
   initialState: CromosState;
   initialCollection: OwnedCard[];
   initialShowcase: number[];
-  initialTab: 'sobres' | 'album';
+  initialTab: 'sobres' | 'album' | 'batallas';
+  /** Pestaña Batallas */
+  battles?: { friends: BattleFriend[]; history: BattleHistoryItem[]; me: number };
   initialSets?: CollectionSets;
   /** Modo Admin encendido (lo decide el servidor) */
   adminMode?: boolean;
 }
 
-export function CromosHome({ initialState, initialCollection, initialShowcase, initialTab, initialSets, adminMode = false }: CromosHomeProps): React.JSX.Element {
+export function CromosHome({ initialState, initialCollection, initialShowcase, initialTab, initialSets, adminMode = false, battles }: CromosHomeProps): React.JSX.Element {
   const [state, setState] = useState(initialState);
   const [collection, setCollection] = useState(initialCollection);
   const [sets, setSets] = useState(initialSets?.sets ?? []);
@@ -106,6 +110,7 @@ export function CromosHome({ initialState, initialCollection, initialShowcase, i
           [
             ['sobres', `Sobres (${state.packs.length})`],
             ['album', `Álbum (${collection.length})`],
+            ['batallas', 'Batallas'],
           ] as const
         ).map(([id, label]) => (
           <button
@@ -121,7 +126,9 @@ export function CromosHome({ initialState, initialCollection, initialShowcase, i
         ))}
       </div>
 
-      {tab === 'sobres' ? (
+      {tab === 'batallas' ? (
+        <BattleHub friends={battles?.friends ?? []} history={battles?.history ?? []} me={battles?.me ?? 0} adminMode={adminMode} />
+      ) : tab === 'sobres' ? (
         <div className="space-y-8">
           <section aria-labelledby="mis-sobres" className="space-y-3">
             <h2 id="mis-sobres" className="text-xs font-bold uppercase tracking-wider text-muted-foreground">

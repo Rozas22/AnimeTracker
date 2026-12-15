@@ -5,7 +5,7 @@ import { Check, Pin, Recycle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { setShowcaseAction } from '@/lib/cromos/actions';
 import { RARITIES, RARITY_RANK, RARITY_STYLES, SHOWCASE_SLOTS, type Rarity } from '@/lib/cromos/rarity';
-import type { LevelUpResult, OwnedCard, RecycleResult } from '@/lib/cromos/types';
+import type { LevelUpResult, OwnedCard, RecycleResult, EvolveResult } from '@/lib/cromos/types';
 import { RecycleAllDialog, duplicatesOf } from './RecycleDialog';
 import { CollectionProgress } from './CollectionProgress';
 import type { SetProgress } from '@/lib/cromos/types';
@@ -87,10 +87,24 @@ export function AlbumGrid({
     }
   };
 
+  // Evolución a Supremo: la carta cambia y su propia celebración
+  const evolved = (cardId: number, res: EvolveResult): void => {
+    const card = cards.find((c) => c.id === cardId);
+    onCardsChange?.(cards.map((c) => (c.id === cardId ? { ...c, supreme: true, copies: typeof res.copiesLeft === 'number' ? res.copiesLeft : c.copies } : c)));
+    if (card && !card.supreme) setCelebration({ card: { ...card, supreme: true }, from: 5, to: 5, spent: 0, usedCopies: res.used ?? 0, supreme: true });
+  };
+
+  // Modo Admin: Supremo al instante (en Nv. 5); al activarlo, la celebración
+  const adminSupreme = (cardId: number, on: boolean): void => {
+    const card = cards.find((c) => c.id === cardId);
+    onCardsChange?.(cards.map((c) => (c.id === cardId ? { ...c, supreme: on, level: on ? 5 : c.level } : c)));
+    if (card && on) setCelebration({ card: { ...card, level: 5, supreme: true }, from: card.level ?? 1, to: 5, spent: 0, usedCopies: 0, supreme: true });
+  };
+
   // Modo Admin: nivel cambiado al instante; al subir, la misma celebración
   const adminLeveled = (cardId: number, from: number, to: number): void => {
     const card = cards.find((c) => c.id === cardId);
-    onCardsChange?.(cards.map((c) => (c.id === cardId ? { ...c, level: to } : c)));
+    onCardsChange?.(cards.map((c) => (c.id === cardId ? { ...c, level: to, supreme: to < 5 ? false : c.supreme } : c)));
     if (card && to > from) setCelebration({ card: { ...card, level: to }, from, to, spent: 0, usedCopies: 0 });
   };
 
@@ -308,7 +322,7 @@ export function AlbumGrid({
         })}
       </div>
       {visible.length === 0 && <p className="text-sm text-slate-400">No hay cartas con ese filtro.</p>}
-      <CardLightbox cards={visible} index={zoomIndex} onIndex={(i) => setZoomId(visible[i]?.id ?? null)} onClose={() => setZoomId(null)} onRecycled={onCardsChange ? recycledOne : undefined} onLeveled={onCardsChange ? leveled : undefined} coins={coins} onAdminLevel={adminMode && onCardsChange ? adminLeveled : undefined} />
+      <CardLightbox cards={visible} index={zoomIndex} onIndex={(i) => setZoomId(visible[i]?.id ?? null)} onClose={() => setZoomId(null)} onRecycled={onCardsChange ? recycledOne : undefined} onLeveled={onCardsChange ? leveled : undefined} coins={coins} onAdminLevel={adminMode && onCardsChange ? adminLeveled : undefined} onEvolved={onCardsChange ? evolved : undefined} onAdminSupreme={adminMode && onCardsChange ? adminSupreme : undefined} />
       {celebration && <LevelUpCelebration info={celebration} onClose={() => setCelebration(null)} />}
     </div>
   );

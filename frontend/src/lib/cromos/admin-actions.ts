@@ -85,12 +85,31 @@ export async function setCardLevelAdminAction(cardId: number, level: number): Pr
   if (!me || !Number.isSafeInteger(id) || id <= 0 || !(to >= 1 && to <= MAX_CARD_LEVEL)) return { ok: false, error: DENIED };
   const { data, error } = await db()
     .from('user_cards')
-    .update({ level: to, leveled_at: new Date().toISOString() })
+    // Por debajo de Nv. 5 deja de ser Supremo
+    .update({ level: to, leveled_at: new Date().toISOString(), ...(to < MAX_CARD_LEVEL ? { supreme: false } : {}) })
     .eq('anilist_id', me)
     .eq('card_id', id)
     .select('level');
   if (error || !data?.length) return { ok: false, error: 'No tienes esa carta.' };
   return { ok: true, level: to };
+}
+
+/** Activa o quita Supremo en tu copia (la pone en Nv. 5), sin gastar copias. Solo cartas evolucionables. */
+export async function setCardSupremeAdminAction(cardId: number, on: boolean): Promise<{ ok: boolean; error?: string }> {
+  if (!(await isAdminModeOn())) return { ok: false, error: DENIED };
+  const me = await getVerifiedAniListId();
+  const id = Number(cardId);
+  if (!me || !Number.isSafeInteger(id) || id <= 0) return { ok: false, error: DENIED };
+  const { data: def } = await db().from('card_definitions').select('evolvable, kind').eq('id', id).maybeSingle();
+  if (!def?.evolvable || def.kind !== 'character') return { ok: false, error: 'Esta carta no puede evolucionar.' };
+  const { data, error } = await db()
+    .from('user_cards')
+    .update({ supreme: !!on, ...(on ? { level: MAX_CARD_LEVEL } : {}), leveled_at: new Date().toISOString() })
+    .eq('anilist_id', me)
+    .eq('card_id', id)
+    .select('card_id');
+  if (error || !data?.length) return { ok: false, error: 'No tienes esa carta.' };
+  return { ok: true };
 }
 
 /** Máximo por pulsación, para que un error al teclear no dispare el saldo */

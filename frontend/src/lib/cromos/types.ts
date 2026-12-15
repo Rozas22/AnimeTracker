@@ -14,6 +14,10 @@ export interface CardView {
   level?: number;
   /** Personaje de AniList (para buscar su ilustración alternativa en card-art.ts) */
   characterId?: number | null;
+  /** Puede evolucionar a Supremo (cromos v8) */
+  evolvable?: boolean;
+  /** Tu copia es Supremo (tras Nv. 5) */
+  supreme?: boolean;
 }
 
 export type AnimeSeason = 'WINTER' | 'SPRING' | 'SUMMER' | 'FALL';
@@ -82,6 +86,15 @@ export interface RecycleResult {
   recycled?: number;
   /** Copias que quedan de la carta (reciclaje de una sola carta) */
   copiesLeft?: number;
+}
+
+export interface EvolveResult {
+  ok: boolean;
+  error?: string;
+  /** Copias que quedan */
+  copiesLeft?: number;
+  /** Copias gastadas */
+  used?: number;
 }
 
 export interface LevelUpResult {

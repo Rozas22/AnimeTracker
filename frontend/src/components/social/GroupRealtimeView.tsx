@@ -76,6 +76,7 @@ export function GroupRealtimeView({
           const unified = resolveUnifiedUserLevel({
             supabaseAnimePoints: updatedUser.anime_points,
             supabaseStoredLevel: updatedUser.level,
+            cardBonusXpCents: updatedUser.card_bonus_xp_cents,
           });
 
           setMembers((prev) => {
@@ -171,6 +172,7 @@ export function GroupRealtimeView({
                 const levelData = resolveUnifiedUserLevel({
                   supabaseAnimePoints: member.anime_points,
                   supabaseStoredLevel: member.level,
+                  cardBonusXpCents: member.card_bonus_xp_cents,
                 });
                 const episodes = levelData.totalEpisodesWatched;
                 const totalPL = calculatePL(episodes, member.quiz_points || 0);

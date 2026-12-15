@@ -160,21 +160,29 @@ export const LEVEL_NAMES: Record<number, string> = Object.fromEntries(Object.val
 /** Poder base de cada rareza (nivel 1) */
 export const BASE_POWER: Record<Rarity, number> = { common: 10, rare: 20, epic: 35, mythic: 50 };
 
+/**
+ * Estado Supremo (cromos v8): tras Maestría, las cartas evolucionables pueden
+ * evolucionar gastando copias repetidas. La carta sigue en Nv. 5; Supremo
+ * mejora producción, resonancia, poder y su ventaja de rareza. Debe
+ * coincidir con supreme_copies / claim_showcase_tribute (v8).
+ */
+export const SUPREME = { name: 'Supremo', copies: 5, production: 18, resonance: 20, powerMult: 3 } as const;
+
 export const clampLevel = (level: number | undefined): number => Math.min(MAX_CARD_LEVEL, Math.max(1, Math.trunc(level ?? 1)));
 
 /** Poder de una carta según rareza y nivel */
-export function cardPower(rarity: Rarity, level?: number): number {
-  return Math.round(BASE_POWER[rarity] * CARD_LEVELS[clampLevel(level)]!.powerMult);
+export function cardPower(rarity: Rarity, level?: number, supreme = false): number {
+  return Math.round(BASE_POWER[rarity] * (supreme ? SUPREME.powerMult : CARD_LEVELS[clampLevel(level)]!.powerMult));
 }
 
 /** Monedas al día que produce en el escaparate */
-export function cardTribute(level?: number): number {
-  return CARD_LEVELS[clampLevel(level)]!.production;
+export function cardTribute(level?: number, supreme = false): number {
+  return supreme ? SUPREME.production : CARD_LEVELS[clampLevel(level)]!.production;
 }
 
 /** % de resonancia que aporta al escaparate */
-export function cardResonance(level?: number): number {
-  return CARD_LEVELS[clampLevel(level)]!.resonance;
+export function cardResonance(level?: number, supreme = false): number {
+  return supreme ? SUPREME.resonance : CARD_LEVELS[clampLevel(level)]!.resonance;
 }
 
 export interface ShowcaseTributeBreakdown {
@@ -190,9 +198,11 @@ export interface ShowcaseTributeBreakdown {
  * Tributo diario del escaparate a partir de los niveles de sus cartas de
  * personaje. Mismo cálculo que claim_showcase_tribute (cromos v6).
  */
-export function showcaseTribute(levels: number[]): ShowcaseTributeBreakdown {
-  const production = levels.reduce((s, l) => s + cardTribute(l), 0);
-  const resonance = levels.reduce((s, l) => s + cardResonance(l), 0);
+export function showcaseTribute(levels: Array<number | { level?: number; supreme?: boolean }>, rarityCoins = 0): ShowcaseTributeBreakdown {
+  // rarityCoins: lo que suman las cartas por su rareza (showcaseBonuses en bonuses.ts, cromos v7)
+  const items = levels.map((l) => (typeof l === 'number' ? { level: l, supreme: false } : { level: l.level, supreme: !!l.supreme }));
+  const production = items.reduce((s, l) => s + cardTribute(l.level, l.supreme), 0) + rarityCoins;
+  const resonance = items.reduce((s, l) => s + cardResonance(l.level, l.supreme), 0);
   return { production, resonance, total: Math.round((production * (100 + resonance)) / 100) };
 }
 

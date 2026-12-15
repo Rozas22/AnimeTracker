@@ -11,6 +11,7 @@ import { MONTH_NAMES, MONTH_SHORT, SEASON_STYLES } from '@/lib/cromos/champion';
 import type { AnimeSeason, CardView } from '@/lib/cromos/types';
 import { CardFrameOrnaments } from './CardFrameOrnaments';
 import { CardTapFx } from './CardTapFx';
+import { CardLightning } from './CardLightning';
 
 const SEASON_ICONS: Record<AnimeSeason, typeof Sun> = { WINTER: Snowflake, SPRING: Flower2, SUMMER: Sun, FALL: Leaf };
 
@@ -80,8 +81,9 @@ export function HoloCard({ card, copies, isNew, size = 'md', flat = false, onCli
   const holo = flat ? 0 : level >= 3 ? Math.max(style.holo, 0.6) : style.holo;
   // Poder y tributo de la carta (ver CARD_LEVELS): se ven en el pie salvo en miniatura
   const showStats = card.kind === 'character' && size !== 'sm';
-  const power = cardPower(card.rarity, level);
-  const tribute = cardTribute(level);
+  const supreme = !!card.supreme && level >= 5;
+  const power = cardPower(card.rarity, level, supreme);
+  const tribute = cardTribute(level, supreme);
   const subtitle = champ
     ? champ.muse
       ? `${champ.muse.name} · ${champ.muse.anime}`
@@ -179,6 +181,7 @@ export function HoloCard({ card, copies, isNew, size = 'md', flat = false, onCli
         data-motion={levelMotion && !flat ? 'true' : undefined}
         data-reveal={reveal ? 'true' : undefined}
         data-art={epicArt ? 'epic' : undefined}
+        data-supreme={supreme ? 'true' : undefined}
         className={cn('holo-card relative aspect-[5/7] w-full rounded-[14px]', flat && 'pointer-events-auto')}
         style={
           {
@@ -340,7 +343,11 @@ export function HoloCard({ card, copies, isNew, size = 'md', flat = false, onCli
             )}
           </span>
         </Tag>
-        <CardFrameOrnaments level={level} small={small} />
+        <CardFrameOrnaments level={level} small={small} supreme={supreme} />
+        {/* Rayos: Supremo (y una chispa suave en Maestría), solo donde la carta se anima */}
+        {levelMotion && !flat && level >= 5 && card.kind === 'character' && (
+          <CardLightning seed={card.characterId ?? card.id} mode={supreme ? 'supreme' : 'subtle'} surge={supreme ? (taps[taps.length - 1] ?? null) : null} />
+        )}
         {taps.map((t) => (
           <CardTapFx key={t.id} level={level} x={t.x} y={t.y} coins={card.kind === 'character' ? tribute : undefined} onDone={() => tapDone(t.id)} />
         ))}

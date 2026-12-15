@@ -31,6 +31,8 @@ export interface Database {
           last_updated_at: string | null;
           /** Marco elegido (null = automático). Requiere supabase_migration_selected_frame.sql */
           selected_frame?: string | null;
+          /** XP extra de las cartas del escaparate, en centésimas (cromos v7) */
+          card_bonus_xp_cents?: number;
         };
         Insert: {
           anilist_id: number;

@@ -3,18 +3,23 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, RotateCcw, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { LEVEL_NAMES, RARITY_STYLES } from '@/lib/cromos/rarity';
 import { SEASON_STYLES } from '@/lib/cromos/champion';
-import type { CardView, LevelUpResult, OwnedCard, RecycleResult } from '@/lib/cromos/types';
+import type { CardView, EvolveResult, LevelUpResult, OwnedCard, RecycleResult } from '@/lib/cromos/types';
 import { RecycleOne } from './RecycleDialog';
 import { LevelUpPanel } from './LevelUpPanel';
+import { EvolvePanel } from './EvolvePanel';
 import { CardLevelBenefits } from './CardLevelBenefits';
 import { AdminLevelControls } from './AdminLevelControls';
 import { cardArt, type ArtMode } from '@/lib/cromos/card-art';
 import { MasteryEmblem3D } from './MasteryEmblem3D';
 import { HoloCard } from './HoloCard';
+import { CardBack } from './CardBack';
+
+/** inert como atributo HTML (React 18 aún no lo conoce): la cara oculta no recibe foco ni toques */
+const inert = (on: boolean): Record<string, string> => (on ? { inert: '' } : {});
 
 export type LightboxCard = CardView & { copies?: number; obtainedAt?: string };
 
@@ -37,7 +42,13 @@ export function CardLightbox({
   onLeveled,
   coins,
   onAdminLevel,
+  onEvolved,
+  onAdminSupreme,
 }: {
+  /** Si se pasa (álbum), tus cartas en Nv. 5 evolucionables pueden pasar a Supremo */
+  onEvolved?: (cardId: number, res: EvolveResult) => void;
+  /** Modo Admin: activar o quitar Supremo al instante */
+  onAdminSupreme?: (cardId: number, on: boolean) => void;
   /** Modo Admin (solo admin verificado): cambiar el nivel al instante */
   onAdminLevel?: (cardId: number, from: number, to: number) => void;
   cards: LightboxCard[];
@@ -57,6 +68,11 @@ export function CardLightbox({
   const [artMode, setArtMode] = useState<ArtMode>('auto');
   const open = index !== null && !!cards[index];
   const card = open ? cards[index!]! : null;
+  // Anverso / reverso (solo cartas de personaje); vuelve al anverso al cambiar de carta
+  const [flipped, setFlipped] = useState(false);
+  const cardKey = card ? `${card.id}-${index}` : '';
+  useEffect(() => setFlipped(false), [cardKey]);
+  const canFlip = card?.kind === 'character';
 
   useEffect(() => {
     if (!open) return;
@@ -120,17 +136,38 @@ export function CardLightbox({
                 transition={{ type: 'spring', stiffness: 260, damping: 24 }}
                 style={{ transformPerspective: 900, filter: card.rarity === 'epic' || card.rarity === 'mythic' ? `drop-shadow(0 0 30px ${style.accent}77)` : undefined }}
               >
-                <div className="relative">
-                  <HoloCard card={card} copies={card.copies} size="xl" touchTilt levelMotion tapFx artMode={onAdminLevel ? artMode : 'auto'} />
-                  {/* Nv. 5: emblema 3D opcional (desactivado mientras no haya modelo) */}
-                  {card.kind === 'character' && <MasteryEmblem3D level={card.level} />}
+                <div className="card-flip relative" data-flipped={canFlip && flipped ? 'true' : undefined} onDoubleClick={() => canFlip && setFlipped((f) => !f)}>
+                  <div className="card-flip-inner">
+                    <div className="card-face" aria-hidden={canFlip && flipped ? true : undefined} {...inert(canFlip && flipped)}>
+                      <HoloCard card={card} copies={card.copies} size="xl" touchTilt levelMotion tapFx artMode={onAdminLevel ? artMode : 'auto'} />
+                      {/* Nv. 5: emblema 3D opcional (desactivado mientras no haya modelo) */}
+                      {card.kind === 'character' && !flipped && <MasteryEmblem3D level={card.level} />}
+                    </div>
+                    {canFlip && (
+                      <div className="card-face card-face--back" aria-hidden={!flipped} {...inert(!flipped)}>
+                        <CardBack card={card} />
+                      </div>
+                    )}
+                  </div>
                 </div>
               </motion.div>
             </AnimatePresence>
             <NavButton dir="next" disabled={index! >= cards.length - 1} onClick={() => onIndex(index! + 1)} className="hidden sm:flex" />
           </div>
 
-          <div className="mt-5 max-w-sm text-center">
+          {canFlip && (
+            <button
+              type="button"
+              onClick={() => setFlipped((f) => !f)}
+              aria-pressed={flipped}
+              className="mt-3 inline-flex h-9 items-center gap-1.5 rounded-lg bg-white/[0.08] px-3 text-xs font-bold text-white hover:bg-white/[0.14]"
+            >
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+              {flipped ? 'Ver anverso' : 'Ver estadísticas'}
+            </button>
+          )}
+
+          <div className="mt-3 max-w-sm text-center">
             <p className="font-display text-xl font-extrabold text-white">{card.name}</p>
             {card.champion ? (
               <div className="mt-1 space-y-0.5 text-sm text-slate-300">
@@ -166,7 +203,7 @@ export function CardLightbox({
               {card.copies ? <span className="text-slate-300">{card.copies === 1 ? '1 copia' : `${card.copies} copias`}</span> : null}
               {date && <span className="text-slate-400">· desde el {date}</span>}
             </p>
-            {card.kind === 'character' && <CardLevelBenefits rarity={card.rarity} level={card.level} />}
+            {card.kind === 'character' && <CardLevelBenefits rarity={card.rarity} level={card.level} supreme={card.supreme} evolvable={card.evolvable} />}
             {onAdminLevel && card.kind === 'character' && card.obtainedAt ? (
               <AdminLevelControls
                 cardId={card.id}
@@ -174,12 +211,17 @@ export function CardLightbox({
                 onChanged={(from, to) => onAdminLevel(card.id, from, to)}
                 artMode={artMode}
                 onArtMode={setArtMode}
-                hasEpic={cardArt(card).hasEpic}
+                hasEpic={cardArt(card, 'epic').hasEpic}
+                testArt={cardArt(card, 'epic').isTest}
+                evolvable={card.evolvable}
+                supreme={card.supreme}
+                onSupreme={onAdminSupreme ? (on) => onAdminSupreme(card.id, on) : undefined}
               />
             ) : null}
             {onLeveled && card.kind === 'character' && card.copies && card.obtainedAt ? (
               <LevelUpPanel card={card as OwnedCard} coins={coins ?? 0} onDone={onLeveled} />
             ) : null}
+            {onEvolved && card.kind === 'character' && card.copies && card.obtainedAt ? <EvolvePanel card={card as OwnedCard} onDone={onEvolved} /> : null}
             {onRecycled && card.copies && card.copies > 1 && card.kind === 'character' && card.obtainedAt ? (
               <RecycleOne card={card as OwnedCard} onDone={onRecycled} />
             ) : null}

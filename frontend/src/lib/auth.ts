@@ -215,6 +215,7 @@ export async function getServerAuthenticatedUser(): Promise<AuthenticatedKuramaU
     anilistEpisodesWatched: finalAniListViewer?.statistics?.anime?.episodesWatched,
     supabaseAnimePoints: profileRow?.anime_points,
     supabaseStoredLevel: profileRow?.level,
+    cardBonusXpCents: profileRow?.card_bonus_xp_cents,
   });
 
   // 6. Si el nivel o los puntos de episodios en Supabase estaban desactualizados, sincronizarlos

@@ -77,6 +77,7 @@ export function ProfileHeroBento({
           anilistUser?.statistics?.anime?.episodesWatched,
         supabaseAnimePoints: activeProfile?.anime_points,
         supabaseStoredLevel: activeProfile?.level,
+        cardBonusXpCents: activeProfile?.card_bonus_xp_cents,
       }),
     [totalEpisodesWatched, anilistUser, activeProfile]
   );

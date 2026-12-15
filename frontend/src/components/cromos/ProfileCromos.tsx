@@ -20,7 +20,7 @@ export function ProfileCromos({ showcase, unopened, totalCards }: { showcase: Ca
             {showcase.some((c) => c.kind === 'character') && (
               <span className="inline-flex items-center gap-0.5 font-bold text-sky-200">
                 <Zap className="h-3 w-3 fill-current" aria-hidden="true" />
-                Poder de vitrina {showcase.reduce((s, c) => s + (c.kind === 'character' ? cardPower(c.rarity, c.level) : 0), 0)}
+                Poder de vitrina {showcase.reduce((s, c) => s + (c.kind === 'character' ? cardPower(c.rarity, c.level, c.supreme) : 0), 0)}
               </span>
             )}
           </p>

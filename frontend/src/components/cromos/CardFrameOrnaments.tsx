@@ -8,7 +8,7 @@ import { cardLook, insetPolygon, silhouette, toPath } from '@/lib/cromos/card-lo
  * Nv. 4 esquineras doradas · Nv. 5 filo de oro interior, esquineras de fuego,
  * cresta en el pico de arriba y placa «Maestría» en el de abajo.
  */
-export function CardFrameOrnaments({ level, small }: { level: number; small?: boolean }): React.JSX.Element | null {
+export function CardFrameOrnaments({ level, small, supreme = false }: { level: number; small?: boolean; supreme?: boolean }): React.JSX.Element | null {
   if (level < 2) return null;
   const look = cardLook(level);
   const shape = silhouette(look);
@@ -92,17 +92,23 @@ export function CardFrameOrnaments({ level, small }: { level: number; small?: bo
           {/* Cresta sobre el pico de arriba */}
           <svg aria-hidden="true" className="card-crest pointer-events-none absolute left-1/2 top-0 h-[9%] w-[26%] -translate-x-1/2 -translate-y-[62%] overflow-visible" viewBox="0 0 52 24">
             <defs>
-              <linearGradient id="orn-5-crest" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0" stopColor="#ffd86b" />
-                <stop offset="1" stopColor="#ff4d00" />
+              <linearGradient id={supreme ? "orn-5-crest-s" : "orn-5-crest"} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stopColor={supreme ? '#e0f2fe' : '#ffd86b'} />
+                <stop offset="1" stopColor={supreme ? '#7c3aed' : '#ff4d00'} />
               </linearGradient>
             </defs>
-            <path d="M2 22 L10 8 L18 16 L26 2 L34 16 L42 8 L50 22 Z" fill="url(#orn-5-crest)" stroke="#fff3c4" strokeWidth="1.2" strokeLinejoin="round" />
+            <path d="M2 22 L10 8 L18 16 L26 2 L34 16 L42 8 L50 22 Z" fill={supreme ? "url(#orn-5-crest-s)" : "url(#orn-5-crest)"} stroke="#fff3c4" strokeWidth="1.2" strokeLinejoin="round" />
             <circle cx="26" cy="13" r="3" fill="#fff3c4" />
           </svg>
           {/* Placa de Maestría sobre el pico de abajo */}
-          <span className="card-plate pointer-events-none absolute bottom-0 left-1/2 z-10 -translate-x-1/2 translate-y-[40%] whitespace-nowrap rounded-md border border-amber-200/80 bg-gradient-to-r from-orange-600 via-amber-400 to-orange-600 px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-[0.18em] text-ink shadow-[0_0_14px_rgb(255_122_24/0.7)]">
-            Maestría
+          <span
+            className={
+              supreme
+                ? 'card-plate pointer-events-none absolute bottom-0 left-1/2 z-10 -translate-x-1/2 translate-y-[40%] whitespace-nowrap rounded-md border border-cyan-100/80 bg-gradient-to-r from-violet-600 via-cyan-300 to-violet-600 px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-[0.18em] text-ink shadow-[0_0_16px_rgb(34_211_238/0.8)]'
+                : 'card-plate pointer-events-none absolute bottom-0 left-1/2 z-10 -translate-x-1/2 translate-y-[40%] whitespace-nowrap rounded-md border border-amber-200/80 bg-gradient-to-r from-orange-600 via-amber-400 to-orange-600 px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-[0.18em] text-ink shadow-[0_0_14px_rgb(255_122_24/0.7)]'
+            }
+          >
+            {supreme ? 'Supremo' : 'Maestría'}
           </span>
         </>
       )}

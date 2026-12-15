@@ -7,10 +7,11 @@ import { createAdminClient } from '@/lib/supabase/server';
 import { getUserAnimeCollectionAction } from '@/lib/anilist/actions';
 import { buildPool, characterImages, drawCandidate, hasRealImage, type Candidate } from './pool';
 import { grantChampionPrize } from './podium';
+import { showcaseBonuses } from './bonuses';
 import { COINS_PER_CORRECT_ANSWER, COINS_PER_RETO, LEVEL_TIER, MAX_REDEEMS_PER_DAY, PACKS, RARITIES, RARITY_RANK, SHOWCASE_SLOTS, type PackType, type Rarity } from './rarity';
 import { parseEdition } from './champion';
 import { refreshOwnedChampionCards } from './champion-server';
-import type { CardView, CromosState, LevelUpResult, TributeResult, OpenPackResult, OwnedCard, PackView, RecycleResult } from './types';
+import type { CardView, CromosState, LevelUpResult, TributeResult, OpenPackResult, OwnedCard, PackView, RecycleResult, EvolveResult } from './types';
 
 /* Las tablas de cromos no están en los tipos generados de Supabase */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -25,6 +26,7 @@ export interface DefinitionRow {
   id: number;
   kind: 'character' | 'exclusive';
   anilist_character_id: number | null;
+  evolvable?: boolean | null;
   name: string;
   image_url: string | null;
   anime_id: number | null;
@@ -37,6 +39,7 @@ export const toView = (d: DefinitionRow): CardView => ({
   id: d.id,
   name: d.name,
   characterId: d.anilist_character_id,
+  evolvable: !!d.evolvable,
   imageUrl: d.image_url,
   animeId: d.anime_id,
   animeTitle: d.anime_title,
@@ -45,7 +48,7 @@ export const toView = (d: DefinitionRow): CardView => ({
   champion: d.kind === 'exclusive' ? parseEdition(d.edition) : null,
 });
 
-export const DEF_COLUMNS = 'id, kind, anilist_character_id, name, image_url, anime_id, anime_title, rarity, edition';
+export const DEF_COLUMNS = 'id, kind, anilist_character_id, name, image_url, anime_id, anime_title, rarity, edition, evolvable';
 
 // ─── Alta y recompensas por progreso ──────────────────────────────────────
 
@@ -108,9 +111,36 @@ export async function afterProgressSaved(me: number, completedIds: number[]): Pr
   }
 }
 
+/**
+ * XP extra de las cartas del escaparate por un guardado de progreso. La
+ * calcula la base de datos (grant_card_xp, cromos v7) con tus cartas reales y
+ * solo por episodios por encima del máximo ya registrado. Nunca lanza error.
+ */
+export async function grantCardXp(me: number, mediaId: number, progress: number, delta: number): Promise<number> {
+  if (!(mediaId > 0) || delta === 0) return 0;
+  try {
+    const { data, error } = await db().rpc('grant_card_xp', {
+      p_user: me,
+      p_media: Math.trunc(mediaId),
+      p_progress: Math.max(0, Math.trunc(progress)),
+      p_delta: Math.trunc(delta),
+    });
+    if (error) throw new Error(error.message);
+    return Number(data) || 0;
+  } catch (e) {
+    console.warn('[cromos] xp extra:', e instanceof Error ? e.message : e);
+    return 0;
+  }
+}
+
 /** Monedas por terminar el reto diario (una vez por día). */
 export async function rewardRetoCompleted(me: number, day: string): Promise<void> {
   await grant(me, `reto:${day.slice(0, 10)}`, 'reto-monedas', null, 0, COINS_PER_RETO);
+  // Épicas del escaparate: monedas extra (una vez por día, con tope). Solo
+  // monedas: la puntuación del Reto y los PL de la liga no cambian.
+  const showcase = (await getShowcases([me])).get(me) ?? [];
+  const extra = showcaseBonuses(showcase).retoCoins;
+  if (extra > 0) await grant(me, `reto-epica:${day.slice(0, 10)}`, 'reto-epica', null, 0, extra);
 }
 
 // ─── Puesta al día (idempotente) ──────────────────────────────────────────
@@ -399,12 +429,12 @@ export async function redeemPack(me: number, type: PackType): Promise<{ ok: bool
 export async function getCollection(me: number): Promise<OwnedCard[]> {
   const { data } = await db()
     .from('user_cards')
-    .select(`copies, level, last_obtained_at, card:card_definitions(${DEF_COLUMNS})`)
+    .select(`copies, level, supreme, last_obtained_at, card:card_definitions(${DEF_COLUMNS})`)
     .eq('anilist_id', me)
     .order('last_obtained_at', { ascending: false })
     .limit(2000);
-  return ((data ?? []) as Array<{ copies: number; level: number | null; last_obtained_at: string; card: DefinitionRow | null }>).flatMap((r) =>
-    r.card && hasRealImage(r.card.image_url) ? [{ ...toView(r.card), copies: r.copies, level: r.level ?? 1, obtainedAt: r.last_obtained_at }] : []
+  return ((data ?? []) as Array<{ copies: number; level: number | null; supreme: boolean | null; last_obtained_at: string; card: DefinitionRow | null }>).flatMap((r) =>
+    r.card && hasRealImage(r.card.image_url) ? [{ ...toView(r.card), copies: r.copies, level: r.level ?? 1, supreme: !!r.supreme, obtainedAt: r.last_obtained_at }] : []
   );
 }
 
@@ -421,16 +451,20 @@ export async function getShowcases(userIds: number[]): Promise<Map<number, CardV
   const rows = ((data ?? []) as Array<{ anilist_id: number; card: DefinitionRow | null }>).filter((r) => r.card && hasRealImage(r.card.image_url));
   // Nivel de cada carta fijada (el de la copia de su dueño): una consulta pequeña más
   const levels = new Map<string, number>();
+  const supremes = new Set<string>();
   if (rows.length) {
     const { data: lv } = await db()
       .from('user_cards')
-      .select('anilist_id, card_id, level')
+      .select('anilist_id, card_id, level, supreme')
       .in('anilist_id', Array.from(new Set(rows.map((r) => r.anilist_id))))
       .in('card_id', Array.from(new Set(rows.map((r) => r.card!.id))));
-    for (const l of (lv ?? []) as Array<{ anilist_id: number; card_id: number; level: number | null }>) levels.set(`${l.anilist_id}:${l.card_id}`, l.level ?? 1);
+    for (const l of (lv ?? []) as Array<{ anilist_id: number; card_id: number; level: number | null; supreme: boolean | null }>) {
+      levels.set(`${l.anilist_id}:${l.card_id}`, l.level ?? 1);
+      if (l.supreme) supremes.add(`${l.anilist_id}:${l.card_id}`);
+    }
   }
   for (const r of rows) {
-    out.set(r.anilist_id, [...(out.get(r.anilist_id) ?? []), { ...toView(r.card!), level: levels.get(`${r.anilist_id}:${r.card!.id}`) ?? 1 }]);
+    out.set(r.anilist_id, [...(out.get(r.anilist_id) ?? []), { ...toView(r.card!), level: levels.get(`${r.anilist_id}:${r.card!.id}`) ?? 1, supreme: supremes.has(`${r.anilist_id}:${r.card!.id}`) }]);
   }
   return out;
 }
@@ -535,6 +569,33 @@ export async function levelUpCard(me: number, cardId: number, requestId: string,
   // level_up_card (p. ej. una que espera otra clave): que quede en los logs
   if (status === 'invalid' || !LEVEL_ERRORS[status]) console.warn('[cromos] level_up_card respondió', status, 'para la carta', cardId);
   return { ok: false, error: LEVEL_ERRORS[status] ?? LEVEL_ERRORS.invalid };
+}
+
+// ─── Evolución a Supremo ──────────────────────────────────────────────────
+// Todo lo decide evolve_card_supreme (supabase_migration_cromos_v8.sql):
+// evolucionable, Nv. 5, copias repetidas y una clave única por petición.
+
+const EVOLVE_ERRORS: Record<string, string> = {
+  not_owned: 'Esa carta no es tuya.',
+  not_evolvable: 'Esta carta no puede evolucionar.',
+  already_supreme: 'Esta carta ya es Supremo.',
+  needs_max: 'Primero sube la carta a Nv. 5 (Maestría).',
+  not_enough: 'Te faltan copias repetidas de esta carta.',
+  invalid: 'No se pudo evolucionar esa carta.',
+};
+
+export async function evolveCardSupreme(me: number, cardId: number, requestId: string): Promise<EvolveResult> {
+  const id = String(requestId ?? '').toLowerCase();
+  if (!UUID_RE.test(id) || !Number.isSafeInteger(cardId) || cardId <= 0) return { ok: false, error: EVOLVE_ERRORS.invalid };
+  const { data, error } = await db().rpc('evolve_card_supreme', { p_user: me, p_card: cardId, p_key: `supremo:${id}` });
+  if (error) {
+    console.warn('[cromos] evolucionar:', error.message);
+    return { ok: false, error: 'No se pudo evolucionar. Tu carta sigue igual.' };
+  }
+  const row = (data ?? null) as { status?: string; copies?: number; used?: number } | null;
+  const status = row?.status ?? 'invalid';
+  if (status === 'ok' || status === 'already') return { ok: true, copiesLeft: row?.copies, used: row?.used ?? 0 };
+  return { ok: false, error: EVOLVE_ERRORS[status] ?? EVOLVE_ERRORS.invalid };
 }
 
 // ─── Tributo diario de la vitrina ─────────────────────────────────────────

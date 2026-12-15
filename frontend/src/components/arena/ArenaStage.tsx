@@ -164,7 +164,7 @@ export function ArenaStage({ monthly, currentUserId, activePrize, onPlay }: Aren
         <div className="arena-podium" aria-label="Podio del mes">
           <ol className="grid grid-cols-3 items-end gap-2 sm:gap-4">
             {slots.map(({ place, user }) => {
-              const lvl = user ? resolveUnifiedUserLevel({ supabaseAnimePoints: user.anime_points, supabaseStoredLevel: user.level }) : null;
+              const lvl = user ? resolveUnifiedUserLevel({ supabaseAnimePoints: user.anime_points, supabaseStoredLevel: user.level, cardBonusXpCents: user.card_bonus_xp_cents }) : null;
               const frame = user && lvl ? resolveDisplayFrame(lvl.computedLevel, user.selected_frame) : 'none';
               const isMe = user?.anilist_id === currentUserId;
               return (

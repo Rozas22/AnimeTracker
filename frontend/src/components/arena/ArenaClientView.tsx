@@ -357,6 +357,7 @@ export function ArenaClientView({
             const levelData = resolveUnifiedUserLevel({
               supabaseAnimePoints: player.anime_points,
               supabaseStoredLevel: player.level,
+              cardBonusXpCents: player.card_bonus_xp_cents,
             });
             const episodes = levelData.totalEpisodesWatched;
             const totalPL = calculatePL(episodes, player.quiz_points || 0);

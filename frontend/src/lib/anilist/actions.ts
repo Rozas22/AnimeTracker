@@ -5,9 +5,9 @@ import { revalidatePath, revalidateTag } from 'next/cache';
 import { cookies } from 'next/headers';
 import { createClient, createAdminClient } from '@/lib/supabase/server';
 import { getVerifiedAniListId } from '@/lib/session-server';
-import { afterProgressSaved } from '@/lib/cromos/server';
+import { afterProgressSaved, grantCardXp } from '@/lib/cromos/server';
 import { trackServerEvent } from '@/lib/telemetry';
-import { calculateLevel, resolveUnifiedUserLevel, isFrameUnlocked, type FrameType } from '@/lib/league';
+import { levelWithCardBonus, resolveUnifiedUserLevel, isFrameUnlocked, type FrameType } from '@/lib/league';
 import { fetchPublicAniListUserById } from '@/lib/auth';
 import { MEDIA_CORE_FRAGMENT } from './fragments';
 import type {
@@ -388,9 +388,11 @@ export async function saveAnimeProgressAction(
   const delta = Math.max(-30, Math.min(30, Math.trunc(input.totalEpisodesDelta ?? 0)));
   if (verifiedId && delta !== 0) {
     const supabase = createAdminClient();
+    // XP extra de las cartas del escaparate (solo episodios nuevos de este anime)
+    await grantCardXp(verifiedId, input.mediaId, input.progress ?? 0, delta);
     const { data: currentUser } = await supabase
       .from('users')
-      .select('anime_points, level')
+      .select('anime_points, level, card_bonus_xp_cents')
       .eq('anilist_id', verifiedId)
       .maybeSingle();
 
@@ -400,7 +402,7 @@ export async function saveAnimeProgressAction(
         (currentUser.anime_points || 0) + delta * 10
       );
       const totalEpisodes = Math.floor(nextAnimePoints / 10);
-      const { computedLevel } = calculateLevel(totalEpisodes);
+      const { computedLevel } = levelWithCardBonus(totalEpisodes, currentUser.card_bonus_xp_cents);
 
       await supabase
         .from('users')
@@ -474,19 +476,21 @@ export async function completeSeasonsAction(
       }
     }
     saved.push(item.mediaId);
-    delta += Math.max(-30, Math.min(30, item.episodes - item.previousProgress));
+    const itemDelta = Math.max(-30, Math.min(30, item.episodes - item.previousProgress));
+    delta += itemDelta;
+    if (item.episodes > 0) await grantCardXp(verifiedId, item.mediaId, item.episodes, itemDelta);
   }
 
   if (delta !== 0) {
     const supabase = createAdminClient();
-    const { data: currentUser } = await supabase.from('users').select('anime_points').eq('anilist_id', verifiedId).maybeSingle();
+    const { data: currentUser } = await supabase.from('users').select('anime_points, card_bonus_xp_cents').eq('anilist_id', verifiedId).maybeSingle();
     if (currentUser) {
       const nextAnimePoints = Math.max(0, (currentUser.anime_points || 0) + delta * 10);
       await supabase
         .from('users')
         .update({
           anime_points: nextAnimePoints,
-          level: calculateLevel(Math.floor(nextAnimePoints / 10)).computedLevel,
+          level: levelWithCardBonus(Math.floor(nextAnimePoints / 10), currentUser.card_bonus_xp_cents).computedLevel,
           last_updated_at: new Date().toISOString(),
         })
         .eq('anilist_id', verifiedId);
@@ -573,6 +577,7 @@ export async function syncAccountWithAniListAction(
       anilistEpisodesWatched: anilistUser?.statistics?.anime?.episodesWatched,
       supabaseAnimePoints: existingRow?.anime_points,
       supabaseStoredLevel: existingRow?.level,
+      cardBonusXpCents: existingRow?.card_bonus_xp_cents,
     });
 
     const syncedAt = new Date().toISOString();
@@ -669,12 +674,13 @@ export async function updateSelectedFrameAction(params: {
   if (params.frame) {
     const { data: row } = await supabase
       .from('users')
-      .select('anime_points, level')
+      .select('anime_points, level, card_bonus_xp_cents')
       .eq('anilist_id', verifiedId)
       .maybeSingle();
     const lvl = resolveUnifiedUserLevel({
       supabaseAnimePoints: row?.anime_points,
       supabaseStoredLevel: row?.level,
+      cardBonusXpCents: row?.card_bonus_xp_cents,
     }).computedLevel;
     if (!isFrameUnlocked(params.frame, lvl)) {
       return { success: false, error: 'Ese marco aún no está desbloqueado.' };

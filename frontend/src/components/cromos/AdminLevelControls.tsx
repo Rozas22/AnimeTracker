@@ -1,8 +1,8 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Loader2, Minus, Plus, ShieldCheck } from 'lucide-react';
-import { setCardLevelAdminAction } from '@/lib/cromos/admin-actions';
+import { Loader2, Minus, Plus, ShieldCheck, Zap } from 'lucide-react';
+import { setCardLevelAdminAction, setCardSupremeAdminAction } from '@/lib/cromos/admin-actions';
 import { MAX_CARD_LEVEL } from '@/lib/cromos/rarity';
 import type { ArtMode } from '@/lib/cromos/card-art';
 
@@ -25,6 +25,10 @@ export function AdminLevelControls({
   artMode,
   onArtMode,
   hasEpic = false,
+  testArt = false,
+  evolvable = false,
+  supreme = false,
+  onSupreme,
 }: {
   cardId: number;
   level: number;
@@ -33,6 +37,12 @@ export function AdminLevelControls({
   onArtMode?: (mode: ArtMode) => void;
   /** La carta tiene ilustración épica en card-art.ts */
   hasEpic?: boolean;
+  /** La variante es de la lista de prueba (CARD_ART_TEST) */
+  testArt?: boolean;
+  /** Puede evolucionar a Supremo */
+  evolvable?: boolean;
+  supreme?: boolean;
+  onSupreme?: (on: boolean) => void;
 }): React.JSX.Element {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -45,6 +55,16 @@ export function AdminLevelControls({
     setBusy(false);
     if (!res.ok) return setError(res.error ?? 'No se pudo cambiar.');
     onChanged(level, res.level ?? to);
+  };
+
+  const toggleSupreme = async (): Promise<void> => {
+    if (busy || !onSupreme) return;
+    setBusy(true);
+    setError(null);
+    const res = await setCardSupremeAdminAction(cardId, !supreme).catch(() => ({ ok: false, error: 'No se pudo cambiar.' }));
+    setBusy(false);
+    if (!res.ok) return setError(res.error ?? 'No se pudo cambiar.');
+    onSupreme(!supreme);
   };
 
   const btn = 'inline-flex h-9 w-9 items-center justify-center rounded-lg bg-white/[0.08] text-white hover:bg-white/[0.14] disabled:opacity-40';
@@ -71,6 +91,18 @@ export function AdminLevelControls({
           {n}
         </button>
       ))}
+      {evolvable && onSupreme && (
+        <button
+          type="button"
+          onClick={() => void toggleSupreme()}
+          disabled={busy}
+          aria-pressed={supreme}
+          className={`inline-flex h-9 items-center gap-1 rounded-lg px-2.5 font-bold ${supreme ? 'bg-cyan-300 text-ink' : 'bg-white/[0.06] text-cyan-100 hover:bg-white/[0.12]'}`}
+        >
+          <Zap className="h-3.5 w-3.5" aria-hidden="true" />
+          {supreme ? 'Quitar Supremo' : 'Supremo'}
+        </button>
+      )}
       {artMode && onArtMode && (
         <div role="group" aria-label="Ilustración de la carta" className="flex w-full flex-wrap items-center justify-center gap-1.5 border-t border-white/10 pt-2">
           <span className="font-semibold">Arte:</span>
@@ -86,7 +118,11 @@ export function AdminLevelControls({
             </button>
           ))}
           <span className="w-full text-center text-[11px] text-muted-foreground">
-            {hasEpic ? 'Esta carta tiene ilustración épica (Auto: desde Nv. 4).' : 'Sin ilustración épica: se ve siempre la del catálogo.'}
+            {hasEpic
+              ? testArt
+                ? 'Variante de PRUEBA (portada del anime en AniList): solo la ves tú con "Épica" o en local. Auto: desde Nv. 4.'
+                : 'Esta carta tiene ilustración épica (Auto: desde Nv. 4).'
+              : 'Sin ilustración épica: se ve siempre la del catálogo.'}
           </span>
         </div>
       )}

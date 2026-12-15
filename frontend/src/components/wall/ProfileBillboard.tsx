@@ -89,6 +89,7 @@ export function ProfileBillboard({
           totalEpisodesWatched ?? anilistUser.statistics?.anime?.episodesWatched,
         supabaseAnimePoints: profile?.anime_points,
         supabaseStoredLevel: profile?.level,
+        cardBonusXpCents: profile?.card_bonus_xp_cents,
       }),
     [totalEpisodesWatched, anilistUser, profile]
   );

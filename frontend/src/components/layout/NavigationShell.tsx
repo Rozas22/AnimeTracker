@@ -168,6 +168,7 @@ export function NavigationShell({
         anilistEpisodesWatched: initialEpisodesWatched,
         supabaseAnimePoints: profile?.anime_points,
         supabaseStoredLevel: profile?.level,
+        cardBonusXpCents: profile?.card_bonus_xp_cents,
       }),
     [initialEpisodesWatched, profile]
   );

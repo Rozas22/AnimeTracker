@@ -3,10 +3,10 @@
 // Acciones de cromos para el navegador. La identidad sale siempre de la
 // sesión verificada: el navegador nunca dice quién es ni qué carta le toca.
 import { getVerifiedAniListId } from '@/lib/session-server';
-import { claimShowcaseTribute, getCollection, getCromosState, levelUpCard, openPack, recycleAllDuplicates, recycleDuplicates, redeemPack, setShowcase } from './server';
+import { claimShowcaseTribute, evolveCardSupreme, getCollection, getCromosState, levelUpCard, openPack, recycleAllDuplicates, recycleDuplicates, redeemPack, setShowcase } from './server';
 import type { PackType } from './rarity';
 import { getSetProgress } from './sets';
-import type { CollectionSets, CromosState, LevelUpResult, TributeResult, OpenPackResult, OwnedCard, RecycleResult } from './types';
+import type { CollectionSets, CromosState, LevelUpResult, TributeResult, OpenPackResult, OwnedCard, RecycleResult, EvolveResult } from './types';
 
 const NOT_LOGGED = 'Entra con tu cuenta para ver tus cromos.';
 
@@ -86,6 +86,21 @@ export async function levelUpCardAction(input: { requestId: string; cardId: numb
   } catch (e) {
     console.warn('[cromos] subir de nivel:', e instanceof Error ? e.message : e);
     return { ok: false, error: 'No se pudo subir de nivel. Tu carta sigue igual.' };
+  }
+}
+
+/**
+ * Evoluciona a Supremo una carta tuya en Nv. 5 (gasta copias repetidas).
+ * requestId: uno por confirmación, para no cobrar dos veces.
+ */
+export async function evolveCardAction(input: { requestId: string; cardId: number }): Promise<EvolveResult> {
+  const me = await getVerifiedAniListId();
+  if (!me) return { ok: false, error: NOT_LOGGED };
+  try {
+    return await evolveCardSupreme(me, Number(input?.cardId), String(input?.requestId ?? ''));
+  } catch (e) {
+    console.warn('[cromos] evolucionar:', e instanceof Error ? e.message : e);
+    return { ok: false, error: 'No se pudo evolucionar. Tu carta sigue igual.' };
   }
 }
 

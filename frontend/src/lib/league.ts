@@ -334,6 +334,22 @@ export interface UnifiedLevelSourceInput {
   supabaseAnimePoints?: number | null;
   /** Nivel guardado en Supabase (`public.users.level`) como último recurso si no hay puntos */
   supabaseStoredLevel?: number | null;
+  /**
+   * XP extra de las cartas del escaparate (`public.users.card_bonus_xp_cents`,
+   * centésimas de XP; 1000 = 1 episodio). Solo sube el nivel: no cuenta como
+   * episodios vistos ni para los PL de la liga.
+   */
+  cardBonusXpCents?: number | null;
+}
+
+/** Episodios equivalentes a la XP extra de las cartas (solo para el nivel) */
+export function cardBonusEpisodes(cents: number | null | undefined): number {
+  return typeof cents === 'number' && cents > 0 ? Math.floor(cents / 1000) : 0;
+}
+
+/** Nivel con los episodios vistos más la XP extra de las cartas */
+export function levelWithCardBonus(totalEpisodes: number, cents: number | null | undefined): LevelProgressResult {
+  return calculateLevel(Math.max(0, totalEpisodes) + cardBonusEpisodes(cents));
 }
 
 export interface UnifiedLevelSnapshot extends LevelProgressResult {
@@ -364,7 +380,7 @@ export function resolveUnifiedUserLevel(
   const totalAnimePoints =
     totalEpisodesWatched * PROGRESSION_CONFIG.pointsPerEpisode;
 
-  const levelResult = calculateLevel(totalEpisodesWatched);
+  const levelResult = levelWithCardBonus(totalEpisodesWatched, input.cardBonusXpCents);
 
   return {
     ...levelResult,

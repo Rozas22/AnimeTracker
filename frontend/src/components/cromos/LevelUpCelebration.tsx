@@ -4,7 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Coins, Sparkles, Star, Zap } from 'lucide-react';
-import { CARD_LEVELS, cardPower, cardResonance, cardTribute } from '@/lib/cromos/rarity';
+import { CARD_LEVELS, SUPREME, cardPower, cardResonance, cardTribute } from '@/lib/cromos/rarity';
 import type { CardView } from '@/lib/cromos/types';
 import { HoloCard } from './HoloCard';
 
@@ -16,7 +16,11 @@ export interface LevelUpInfo {
   spent: number;
   /** Copias repetidas usadas */
   usedCopies: number;
+  /** Evolución a Supremo (la carta pasa de Maestría a Supremo) */
+  supreme?: boolean;
 }
+
+const SUPREME_PERKS = [`Producción ${SUPREME.production} monedas/día y resonancia +${SUPREME.resonance} %`, 'Estadísticas y poder ×1,2 sobre Maestría', 'Ventaja de rareza mejorada', 'Marco con rayos de energía'];
 
 /** Momento del impacto (ms): aquí la carta cambia al nivel nuevo */
 const IMPACT_MS = 550;
@@ -34,6 +38,8 @@ export function LevelUpCelebration({ info, onClose }: { info: LevelUpInfo; onClo
   const reduce = useReducedMotion();
   // La carta enseña el nivel anterior hasta la mitad del giro
   const [shown, setShown] = useState(reduce ? info.to : info.from);
+  // Pasado el impacto (para la evolución, que no cambia de nivel)
+  const [impacted, setImpacted] = useState(!!reduce);
   const [mounted, setMounted] = useState(false);
   const openedAt = useRef(Date.now());
   const button = useRef<HTMLButtonElement>(null);
@@ -42,7 +48,10 @@ export function LevelUpCelebration({ info, onClose }: { info: LevelUpInfo; onClo
     setMounted(true);
     openedAt.current = Date.now();
     if (reduce) return;
-    const t = setTimeout(() => setShown(info.to), IMPACT_MS);
+    const t = setTimeout(() => {
+      setShown(info.to);
+      setImpacted(true);
+    }, IMPACT_MS);
     return () => clearTimeout(t);
   }, [info.to, reduce]);
 
@@ -62,14 +71,16 @@ export function LevelUpCelebration({ info, onClose }: { info: LevelUpInfo; onClo
 
   if (!mounted) return null;
 
-  const next = CARD_LEVELS[info.to]!;
+  const evo = !!info.supreme;
+  const next = evo ? { name: SUPREME.name, perks: SUPREME_PERKS } : CARD_LEVELS[info.to]!;
   const powerFrom = cardPower(info.card.rarity, info.from);
-  const powerTo = cardPower(info.card.rarity, info.to);
+  const powerTo = cardPower(info.card.rarity, info.to, evo);
   const tributeFrom = cardTribute(info.from);
-  const tributeTo = cardTribute(info.to);
-  const resonanceTo = cardResonance(info.to);
+  const tributeTo = cardTribute(info.to, evo);
+  const resonanceTo = cardResonance(info.to, evo);
+  const evolvedNow = evo && impacted;
   // Color del impacto: el del nivel nuevo (fuego en Maestría, oro en Radiante)
-  const glow = info.to >= 5 ? '#ff7a18' : info.to >= 4 ? '#ffd86b' : '#c6f432';
+  const glow = evo ? '#67e8f9' : info.to >= 5 ? '#ff7a18' : info.to >= 4 ? '#ffd86b' : '#c6f432';
   const cost = [info.usedCopies > 0 ? (info.usedCopies === 1 ? '1 copia' : `${info.usedCopies} copias`) : null, info.spent > 0 ? `${info.spent} monedas` : null]
     .filter(Boolean)
     .join(' y ');
@@ -136,24 +147,24 @@ export function LevelUpCelebration({ info, onClose }: { info: LevelUpInfo; onClo
           }
           style={{ transformStyle: 'preserve-3d' }}
         >
-          <HoloCard card={{ ...info.card, level: shown }} size="lg" levelMotion reveal={shown === info.to} />
+          <HoloCard card={{ ...info.card, level: shown, supreme: evolvedNow }} size="lg" levelMotion reveal={shown === info.to && (!evo || evolvedNow)} />
         </motion.div>
       </div>
 
       <div className="mt-5 flex items-center gap-2 font-display text-2xl font-extrabold text-white">
-        <span className="text-slate-400">Nv. {info.from}</span>
+        <span className="text-slate-400">{evo && info.from === info.to ? 'Maestría' : `Nv. ${info.from}`}</span>
         <span aria-hidden="true" className="text-kurama">
           →
         </span>
         <AnimatePresence mode="wait">
           <motion.span
-            key={shown}
+            key={`${shown}-${impacted}`}
             initial={reduce ? false : { scale: 1.8, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
             transition={{ type: 'spring', stiffness: 320, damping: 18 }}
-            className="text-kurama"
+            className={evo ? 'text-cyan-200' : 'text-kurama'}
           >
-            Nv. {info.to}
+            {evo ? SUPREME.name : `Nv. ${info.to}`}
           </motion.span>
         </AnimatePresence>
       </div>

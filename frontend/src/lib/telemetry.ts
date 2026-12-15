@@ -16,11 +16,23 @@ export interface TelemetryOptions {
 /** Quita espacios, comillas sobrantes y barras finales (errores típicos al pegar en Vercel). */
 const cleanEnv = (v: string | undefined): string => (v ?? '').trim().replace(/^["']+|["']+$/g, '').trim();
 
+/**
+ * Solo el origen del Hub (https://dominio): si HUB_URL se pegó con una ruta del
+ * panel (p. ej. /projects/kuramatracker), el evento acabaría en la página de login.
+ */
+function hubOrigin(raw: string): string {
+  try {
+    return new URL(raw).origin;
+  } catch {
+    return '';
+  }
+}
+
 async function send(eventType: TelemetryEvent, options: TelemetryOptions): Promise<void> {
-  const url = cleanEnv(process.env.HUB_URL).replace(/\/+$/, '');
+  const url = hubOrigin(cleanEnv(process.env.HUB_URL));
   const key = cleanEnv(process.env.HUB_API_KEY).replace(/\/+$/, '');
   if (!url || !key) {
-    console.error(`[telemetría] Falta ${!url ? 'HUB_URL' : 'HUB_API_KEY'}: no se envía "${eventType}" al Hub.`);
+    console.error(`[telemetría] Falta ${!url ? 'HUB_URL (o no es una URL válida)' : 'HUB_API_KEY'}: no se envía "${eventType}" al Hub.`);
     return;
   }
   try {
@@ -41,8 +53,12 @@ async function send(eventType: TelemetryEvent, options: TelemetryOptions): Promi
       }),
       signal: AbortSignal.timeout(3000),
       cache: 'no-store',
+      // Una redirección (p. ej. a /login) no es un envío correcto: se registra como error
+      redirect: 'manual',
     });
-    if (!res.ok) {
+    if (res.status >= 300 && res.status < 400) {
+      console.error(`[telemetría] El Hub redirigió "${eventType}" a ${res.headers.get('location') ?? '?'} (${res.status}): revisa HUB_URL.`);
+    } else if (!res.ok) {
       const detail = (await res.text().catch(() => '')).slice(0, 200);
       console.error(`[telemetría] El Hub respondió ${res.status} a "${eventType}": ${detail}`);
     }

@@ -3,9 +3,9 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { Coins, GalleryVerticalEnd, Gift, Info, Package, Sparkles } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { getCollectionAction, getCromosStateAction, redeemPackAction } from '@/lib/cromos/actions';
+import { getCollectionAction, getCromosStateAction, getSetProgressAction, redeemPackAction } from '@/lib/cromos/actions';
 import { COINS_PER_CORRECT_ANSWER, COINS_PER_RETO, PACKS, RARITIES, RARITY_STYLES, type PackType } from '@/lib/cromos/rarity';
-import type { CromosState, OwnedCard } from '@/lib/cromos/types';
+import type { CollectionSets, CromosState, OwnedCard } from '@/lib/cromos/types';
 import { PackOpening } from './PackOpening';
 import { PackFallback } from './PackViewer3D';
 import { AlbumGrid } from './AlbumGrid';
@@ -17,15 +17,19 @@ export interface CromosHomeProps {
   initialCollection: OwnedCard[];
   initialShowcase: number[];
   initialTab: 'sobres' | 'album';
+  initialSets?: CollectionSets;
 }
 
-export function CromosHome({ initialState, initialCollection, initialShowcase, initialTab }: CromosHomeProps): React.JSX.Element {
+export function CromosHome({ initialState, initialCollection, initialShowcase, initialTab, initialSets }: CromosHomeProps): React.JSX.Element {
   const [state, setState] = useState(initialState);
   const [collection, setCollection] = useState(initialCollection);
+  const [sets, setSets] = useState(initialSets?.sets ?? []);
   const [tab, setTab] = useState(initialTab);
   const [opening, setOpening] = useState<{ id: string; type: PackType } | null>(null);
   const [notice, setNotice] = useState<string | null>(
-    initialState.newPacks > 0 ? `¡Tienes ${initialState.newPacks} ${initialState.newPacks === 1 ? 'sobre nuevo' : 'sobres nuevos'}!` : null
+    initialSets?.newlyCompleted.length
+      ? `¡Colección completa: ${initialSets.newlyCompleted.join(', ')}! Tienes un sobre de temporada nuevo.`
+      : initialState.newPacks > 0 ? `¡Tienes ${initialState.newPacks} ${initialState.newPacks === 1 ? 'sobre nuevo' : 'sobres nuevos'}!` : null
   );
   const [busy, setBusy] = useState<PackType | null>(null);
 
@@ -36,9 +40,15 @@ export function CromosHome({ initialState, initialCollection, initialShowcase, i
   }, [state.packs]);
 
   const refresh = useCallback(async () => {
+    // Primero los sets: si se completa alguno, su sobre ya sale en el estado
+    const done = await getSetProgressAction().catch(() => null);
     const [s, c] = await Promise.all([getCromosStateAction(), getCollectionAction()]);
     if (s) setState(s);
     setCollection(c);
+    if (done) {
+      setSets(done.sets);
+      if (done.newlyCompleted.length) setNotice(`¡Colección completa: ${done.newlyCompleted.join(', ')}! Tienes un sobre de temporada nuevo.`);
+    }
   }, []);
 
   const openFirst = (type: PackType): void => {
@@ -235,6 +245,7 @@ export function CromosHome({ initialState, initialCollection, initialShowcase, i
         <AlbumGrid
           cards={collection}
           initialShowcase={initialShowcase}
+          sets={sets}
           onCardsChange={(next, coins) => {
             setCollection(next);
             if (typeof coins === 'number') setState((st) => ({ ...st, coins }));

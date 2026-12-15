@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { CromosHome } from '@/components/cromos/CromosHome';
 import { getCollection, getCromosState, getShowcases } from '@/lib/cromos/server';
+import { getSetProgress } from '@/lib/cromos/sets';
 import { getVerifiedAniListId } from '@/lib/session-server';
 
 export const dynamic = 'force-dynamic';
@@ -11,6 +12,8 @@ export const metadata: Metadata = { title: 'Cromos', robots: { index: false, fol
 export default async function CromosPage({ searchParams }: { searchParams?: { tab?: string } }): Promise<React.JSX.Element> {
   const me = await getVerifiedAniListId();
   if (!me) redirect('/entrar');
+  // Primero los sets: si alguno se completa, su sobre ya sale en el estado
+  const sets = await getSetProgress(me).catch(() => ({ sets: [], newlyCompleted: [] as string[] }));
   const state = await getCromosState(me);
   const [collection, showcases] = await Promise.all([getCollection(me), getShowcases([me])]);
   return (
@@ -18,6 +21,7 @@ export default async function CromosPage({ searchParams }: { searchParams?: { ta
       initialState={state}
       initialCollection={collection}
       initialShowcase={(showcases.get(me) ?? []).map((c) => c.id)}
+      initialSets={sets}
       initialTab={searchParams?.tab === 'album' ? 'album' : 'sobres'}
     />
   );

@@ -187,3 +187,82 @@ grant execute on function public.recycle_duplicates(bigint, bigint, integer, tex
 grant execute on function public.recycle_all_duplicates(bigint, text) to service_role;
 
 notify pgrst, 'reload schema';
+
+
+-- ════════════════════════════════════════════════════════════════════════════
+-- Cromos v3 · Fase 3: progreso de colección por anime (sets)
+--
+-- · Un set son los personajes que el pool de sobres puede dar de un anime:
+--   los 15 con más favoritos en AniList que tienen foto.
+-- · card_sets es una caché de AniList: el servidor la rellena y la refresca
+--   como mucho una vez al día por anime. RLS activado y sin políticas: solo
+--   el servidor (service_role) la lee y escribe.
+-- · Completar un set da 1 sobre de temporada y la insignia
+--   "Coleccionista: <anime>". La clave set:<animeId> en reward_grants hace
+--   que nunca se dé dos veces, aunque el set cambie después.
+-- · La comprobación de que el set está completo la hace la base de datos,
+--   no el navegador.
+-- · No toca monthly_quiz_points ni nada de la liga.
+-- ════════════════════════════════════════════════════════════════════════════
+
+create table if not exists public.card_sets (
+  anime_id      bigint      primary key,
+  anime_title   text        not null check (char_length(anime_title) between 1 and 200),
+  cover_url     text        check (cover_url is null or char_length(cover_url) <= 400),
+  character_ids bigint[]    not null default '{}' check (cardinality(character_ids) <= 15),
+  refreshed_at  timestamptz not null default now()
+);
+
+alter table public.card_sets enable row level security;
+revoke all on public.card_sets from public, anon, authenticated;
+grant select, insert, update, delete on public.card_sets to service_role;
+
+-- Sets con menos personajes que esto no cuentan (serían demasiado fáciles)
+create or replace function public.set_min_size()
+returns integer language sql immutable set search_path = '' as $$ select 5 $$;
+
+-- Reclama el premio de un set si de verdad está completo.
+-- Devuelve: granted | already | incomplete | invalid
+create or replace function public.claim_set_reward(p_user bigint, p_anime bigint)
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_set   public.card_sets%rowtype;
+  v_owned integer;
+begin
+  perform pg_advisory_xact_lock(hashtextextended('cromos-' || p_user, 0));
+
+  if exists (select 1 from public.reward_grants where anilist_id = p_user and reward_key = 'set:' || p_anime) then
+    return 'already';
+  end if;
+
+  select * into v_set from public.card_sets where anime_id = p_anime;
+  if not found or cardinality(v_set.character_ids) < public.set_min_size() then
+    return 'invalid';
+  end if;
+
+  select count(distinct d.anilist_character_id) into v_owned
+    from public.user_cards uc
+    join public.card_definitions d on d.id = uc.card_id
+   where uc.anilist_id = p_user
+     and uc.copies > 0
+     and d.kind = 'character'
+     and d.anilist_character_id = any (v_set.character_ids);
+
+  if v_owned < cardinality(v_set.character_ids) then
+    return 'incomplete';
+  end if;
+
+  return public.grant_reward(p_user, 'set:' || p_anime, 'coleccion', 'season', 1, 0, 0);
+end;
+$$;
+
+revoke all on function public.set_min_size() from public, anon, authenticated;
+revoke all on function public.claim_set_reward(bigint, bigint) from public, anon, authenticated;
+grant execute on function public.set_min_size() to service_role;
+grant execute on function public.claim_set_reward(bigint, bigint) to service_role;
+
+notify pgrst, 'reload schema';

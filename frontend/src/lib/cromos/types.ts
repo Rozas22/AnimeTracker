@@ -66,3 +66,23 @@ export interface RecycleResult {
   /** Copias que quedan de la carta (reciclaje de una sola carta) */
   copiesLeft?: number;
 }
+
+/** Progreso de colección de un anime (sus personajes más queridos en AniList) */
+export interface SetProgress {
+  animeId: number;
+  title: string;
+  coverUrl: string | null;
+  /** Personajes del set que ya tienes */
+  owned: number;
+  /** Personajes del set (hasta 15) */
+  total: number;
+  complete: boolean;
+  /** Insignia "Coleccionista" conseguida (premio ya dado) */
+  badge: boolean;
+}
+
+export interface CollectionSets {
+  sets: SetProgress[];
+  /** Sets que se acaban de completar en esta visita (para avisar) */
+  newlyCompleted: string[];
+}

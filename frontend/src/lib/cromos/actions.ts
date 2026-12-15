@@ -5,7 +5,8 @@
 import { getVerifiedAniListId } from '@/lib/session-server';
 import { getCollection, getCromosState, openPack, recycleAllDuplicates, recycleDuplicates, redeemPack, setShowcase } from './server';
 import type { PackType } from './rarity';
-import type { CromosState, OpenPackResult, OwnedCard, RecycleResult } from './types';
+import { getSetProgress } from './sets';
+import type { CollectionSets, CromosState, OpenPackResult, OwnedCard, RecycleResult } from './types';
 
 const NOT_LOGGED = 'Entra con tu cuenta para ver tus cromos.';
 
@@ -57,5 +58,17 @@ export async function recycleDuplicatesAction(input: { requestId: string; cardId
   } catch (e) {
     console.warn('[cromos] reciclar:', e instanceof Error ? e.message : e);
     return { ok: false, error: 'No se pudo reciclar. Tus cartas siguen igual.' };
+  }
+}
+
+/** Progreso de los sets por anime; reclama el premio de los que estén completos. */
+export async function getSetProgressAction(): Promise<CollectionSets> {
+  const me = await getVerifiedAniListId();
+  if (!me) return { sets: [], newlyCompleted: [] };
+  try {
+    return await getSetProgress(me);
+  } catch (e) {
+    console.warn('[cromos] sets:', e instanceof Error ? e.message : e);
+    return { sets: [], newlyCompleted: [] };
   }
 }

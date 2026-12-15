@@ -7,6 +7,8 @@ import { setShowcaseAction } from '@/lib/cromos/actions';
 import { RARITIES, RARITY_RANK, RARITY_STYLES, SHOWCASE_SLOTS, type Rarity } from '@/lib/cromos/rarity';
 import type { OwnedCard, RecycleResult } from '@/lib/cromos/types';
 import { RecycleAllDialog, duplicatesOf } from './RecycleDialog';
+import { CollectionProgress } from './CollectionProgress';
+import type { SetProgress } from '@/lib/cromos/types';
 import { HoloCard } from './HoloCard';
 import { CardLightbox } from './CardLightbox';
 import { ShowcaseGallery } from './ShowcaseGallery';
@@ -21,7 +23,9 @@ export function AlbumGrid({
   cards,
   initialShowcase,
   onCardsChange,
+  sets = [],
 }: {
+  sets?: SetProgress[];
   cards: OwnedCard[];
   initialShowcase: number[];
   /** Tras reciclar: cartas con las copias nuevas y saldo de monedas */
@@ -151,6 +155,14 @@ export function AlbumGrid({
           </p>
         )}
       </section>
+
+      <CollectionProgress
+        sets={sets}
+        onPick={(animeId) => {
+          const title = cards.find((c) => c.animeId === animeId && c.kind === 'character')?.animeTitle;
+          if (title) setAnime(title);
+        }}
+      />
 
       {dupCount > 0 && !editing && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-card p-4">

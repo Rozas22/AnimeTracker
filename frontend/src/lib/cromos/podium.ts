@@ -3,8 +3,9 @@
 // del reto. Cada premio se da una sola vez (grant_reward / grant_card).
 import { createClient } from '@supabase/supabase-js';
 import { getSupabaseServerKey, getSupabaseUrl } from '@/lib/supabase/env';
+import { MONTH_NAMES, championName, editionNumber, seasonOfMonth } from './champion';
+import { GENERIC_CHAMPION_ART, refreshChampionBySlug } from './champion-server';
 
-const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 
 /* Vale el cliente de supabase-js de aquí o el de administrador de Next */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -21,14 +22,34 @@ export async function grantChampionPrize(db: Db, user: number, month: number, ye
   const tag = `${year}-${String(month).padStart(2, '0')}`;
   let given = 0;
   const { data: pack } = await db.rpc('grant_reward', { p_user: user, p_key: `campeon:${tag}`, p_source: 'campeon', p_pack_type: 'mythic', p_packs: 1, p_coins: 0, p_daily_cap: 0 });
-  if (pack === 'granted') given += 1;
+  if (pack === 'granted') {
+    given += 1;
+    // Aviso en la campana y en el móvil (la clave evita repetirlo)
+    try {
+      const { notifyUser } = await import('@/lib/notifications/server');
+      await notifyUser(user, [
+        { kind: 'campeon', title: `¡Has ganado la Arena de ${MONTH_NAMES[month - 1]} ${year}!`, body: 'Tienes un sobre mítico y la carta exclusiva de campeón esperándote.', url: '/cromos', key: `campeon:${tag}` },
+      ]);
+    } catch {
+      /* el premio ya está dado; el aviso es secundario */
+    }
+  }
   const slug = `campeon-${tag}`;
   await db
     .from('card_definitions')
     .upsert(
-      { kind: 'exclusive', slug, name: `Campeón de la Arena · ${MONTHS[month - 1]} ${year}`, image_url: '/cards/campeon.webp', rarity: 'mythic' },
+      {
+        kind: 'exclusive',
+        slug,
+        name: championName(month, year),
+        image_url: GENERIC_CHAMPION_ART,
+        rarity: 'mythic',
+        edition: { v: 1, month, year, season: seasonOfMonth(month), edition: editionNumber(month, year), score: null, muse: null, museTried: null },
+      },
       { onConflict: 'slug', ignoreDuplicates: true }
     );
+  // Musa del mes y puntos: si AniList falla, la carta se completa en la próxima visita del campeón
+  await refreshChampionBySlug(slug).catch(() => undefined);
   const { data: card } = await db.from('card_definitions').select('id').eq('slug', slug).maybeSingle();
   if (card) {
     const { data: res } = await db.rpc('grant_card', { p_user: user, p_card: (card as { id: number }).id, p_key: `carta-campeon:${tag}` });

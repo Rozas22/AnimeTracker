@@ -4,6 +4,9 @@
 import { randomInt } from 'node:crypto';
 import { getUserAnimeCollectionAction } from '@/lib/anilist/actions';
 import { rarityFromFavourites, type Rarity } from './rarity';
+import { hasRealImage } from './image';
+
+export { hasRealImage };
 
 const ANILIST_ENDPOINT = process.env.NEXT_PUBLIC_ANILIST_GRAPHQL_URL || 'https://graphql.anilist.co';
 const DAY = 86_400;
@@ -49,12 +52,6 @@ interface MediaWithCharacters {
  * Foto de verdad: AniList pone "default.jpg" (el cartel NO IMAGE) a los
  * personajes sin foto. Las cartas exclusivas usan imágenes de /cards.
  */
-export function hasRealImage(url: string | null | undefined): url is string {
-  if (!url) return false;
-  if (url.startsWith('/cards/')) return true;
-  return url.startsWith('https://') && !/\/default\.(?:jpe?g|png|gif|webp)(?:\?.*)?$/i.test(url);
-}
-
 const toCandidate = (c: CharacterNode, animeId: number, animeTitle: string): Candidate | null => {
   const name = c.name?.userPreferred || c.name?.full;
   // Sin foto no hay carta: se coge otro personaje

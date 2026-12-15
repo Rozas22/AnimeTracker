@@ -8,6 +8,8 @@ import { getUserAnimeCollectionAction } from '@/lib/anilist/actions';
 import { buildPool, characterImages, drawCandidate, hasRealImage, type Candidate } from './pool';
 import { grantChampionPrize } from './podium';
 import { COINS_PER_CORRECT_ANSWER, COINS_PER_RETO, LEVEL_TIER, MAX_REDEEMS_PER_DAY, PACKS, RARITIES, RARITY_RANK, SHOWCASE_SLOTS, type PackType, type Rarity } from './rarity';
+import { parseEdition } from './champion';
+import { refreshOwnedChampionCards } from './champion-server';
 import type { CardView, CromosState, OpenPackResult, OwnedCard, PackView } from './types';
 
 /* Las tablas de cromos no están en los tipos generados de Supabase */
@@ -28,6 +30,7 @@ interface DefinitionRow {
   anime_id: number | null;
   anime_title: string | null;
   rarity: Rarity;
+  edition?: unknown;
 }
 
 const toView = (d: DefinitionRow): CardView => ({
@@ -38,9 +41,10 @@ const toView = (d: DefinitionRow): CardView => ({
   animeTitle: d.anime_title,
   rarity: d.rarity,
   kind: d.kind,
+  champion: d.kind === 'exclusive' ? parseEdition(d.edition) : null,
 });
 
-const DEF_COLUMNS = 'id, kind, anilist_character_id, name, image_url, anime_id, anime_title, rarity';
+const DEF_COLUMNS = 'id, kind, anilist_character_id, name, image_url, anime_id, anime_title, rarity, edition';
 
 // ─── Alta y recompensas por progreso ──────────────────────────────────────
 
@@ -208,7 +212,7 @@ async function repairBrokenCards(me: number): Promise<number> {
 /** Todo lo pendiente: alta, progreso, puesta al día y cartas sin foto. Nunca lanza error. */
 export async function syncAllRewards(me: number): Promise<number> {
   let given = 0;
-  for (const step of [syncProgressRewards, catchUpRewards, repairBrokenCards]) {
+  for (const step of [syncProgressRewards, catchUpRewards, repairBrokenCards, refreshOwnedChampionCards]) {
     try {
       given += await step(me);
     } catch (e) {

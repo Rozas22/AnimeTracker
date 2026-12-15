@@ -6,6 +6,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { RARITY_STYLES } from '@/lib/cromos/rarity';
+import { SEASON_STYLES } from '@/lib/cromos/champion';
 import type { CardView } from '@/lib/cromos/types';
 import { HoloCard } from './HoloCard';
 
@@ -95,9 +96,30 @@ export function CardLightbox({ cards, index, onIndex, onClose }: { cards: Lightb
 
           <div className="mt-5 max-w-sm text-center">
             <p className="font-display text-xl font-extrabold text-white">{card.name}</p>
-            <p className="mt-0.5 text-sm text-slate-300">{card.kind === 'exclusive' ? 'Carta exclusiva' : card.animeTitle}</p>
+            {card.champion ? (
+              <div className="mt-1 space-y-0.5 text-sm text-slate-300">
+                <p>
+                  Carta de campeón · {SEASON_STYLES[card.champion.season].label}
+                  {card.champion.edition > 0 ? ` · Edición n.º ${card.champion.edition}` : ''}
+                </p>
+                <p className="text-xs text-slate-400">
+                  {card.champion.score !== null
+                    ? `1.º de la liga mensual con ${card.champion.score.toLocaleString('es-ES')} PL`
+                    : '1.º de la liga mensual'}
+                </p>
+                {card.champion.muse && (
+                  <p className="text-xs text-slate-400">
+                    Musa del mes: <span className="text-slate-200">{card.champion.muse.name}</span>
+                    {card.champion.muse.anime ? ` (${card.champion.muse.anime})` : ''}
+                  </p>
+                )}
+              </div>
+            ) : (
+              <p className="mt-0.5 text-sm text-slate-300">{card.kind === 'exclusive' ? 'Carta exclusiva' : card.animeTitle}</p>
+            )}
             <p className="mt-2 flex flex-wrap items-center justify-center gap-2 text-xs">
-              <span className="rounded-md px-2 py-0.5 font-bold uppercase tracking-wider text-ink" style={{ background: style.color }}>
+              <span className="rounded-md px-2 py-0.5 font-bold uppercase tracking-wider text-ink" style={{ background: card.champion ? SEASON_STYLES[card.champion.season].color : style.color }}>
+                {card.champion ? 'Campeón · ' : ''}
                 {style.label}
               </span>
               {card.copies ? <span className="text-slate-300">{card.copies === 1 ? '1 copia' : `${card.copies} copias`}</span> : null}

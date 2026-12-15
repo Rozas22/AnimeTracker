@@ -2,10 +2,13 @@
 
 import React, { useCallback, useRef } from 'react';
 import Image from 'next/image';
-import { Sparkles } from 'lucide-react';
+import { Crown, Flower2, Leaf, Snowflake, Sparkles, Sun } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { RARITY_STYLES } from '@/lib/cromos/rarity';
-import type { CardView } from '@/lib/cromos/types';
+import { MONTH_NAMES, MONTH_SHORT, SEASON_STYLES } from '@/lib/cromos/champion';
+import type { AnimeSeason, CardView } from '@/lib/cromos/types';
+
+const SEASON_ICONS: Record<AnimeSeason, typeof Sun> = { WINTER: Snowflake, SPRING: Flower2, SUMMER: Sun, FALL: Leaf };
 
 const MAX_TILT = 14;
 
@@ -43,6 +46,22 @@ export function HoloCard({ card, copies, isNew, size = 'md', flat = false, onCli
   const ref = useRef<HTMLDivElement>(null);
   const frame = useRef<number | null>(null);
   const style = RARITY_STYLES[card.rarity];
+  // Cartas de Campeón Mensual: marco, emblema y colores de la estación del mes
+  const champ = card.kind === 'exclusive' ? card.champion ?? null : null;
+  const season = champ ? SEASON_STYLES[champ.season] : null;
+  const SeasonIcon = champ ? SEASON_ICONS[champ.season] : null;
+  const frameColor = season?.color ?? style.color;
+  const frameAccent = season?.accent ?? style.accent;
+  const small = size === 'sm';
+  const subtitle = champ
+    ? champ.muse
+      ? `${champ.muse.name} · ${champ.muse.anime}`
+      : champ.score !== null
+        ? `1.º del mes · ${champ.score.toLocaleString('es-ES')} PL`
+        : 'Carta exclusiva'
+    : card.kind === 'exclusive'
+      ? 'Carta exclusiva'
+      : card.animeTitle;
 
   const move = useCallback(
     (clientX: number, clientY: number) => {
@@ -86,12 +105,12 @@ export function HoloCard({ card, copies, isNew, size = 'md', flat = false, onCli
         style={
           {
             '--holo': flat ? 0 : style.holo,
-            '--c1': style.color,
-            '--c2': style.accent,
+            '--c1': frameColor,
+            '--c2': frameAccent,
             boxShadow: selected
               ? `0 0 0 3px hsl(74 90% 58%), 0 18px 40px -14px rgb(0 0 0 / 0.9)`
               : card.rarity === 'mythic' || card.rarity === 'epic'
-                ? `0 0 26px -6px ${style.color}, 0 18px 40px -14px rgb(0 0 0 / 0.9)`
+                ? `0 0 26px -6px ${frameColor}, 0 18px 40px -14px rgb(0 0 0 / 0.9)`
                 : '0 18px 40px -16px rgb(0 0 0 / 0.85)',
             // 'none' solo en la vista ampliada: en filas y álbum el dedo desliza
             touchAction: touchTilt && !flat ? 'none' : 'pan-x pan-y',
@@ -102,7 +121,7 @@ export function HoloCard({ card, copies, isNew, size = 'md', flat = false, onCli
         <Tag
           type={onClick ? 'button' : undefined}
           onClick={onClick}
-          aria-label={onClick ? `${card.name}, ${style.label}` : undefined}
+          aria-label={onClick ? `${card.name}, ${champ ? 'carta de campeón' : style.label}` : undefined}
           aria-pressed={onClick && selected !== undefined ? selected : undefined}
           className="relative flex h-full w-full flex-col overflow-hidden rounded-[11px] bg-[#11141b] text-left"
         >
@@ -121,6 +140,26 @@ export function HoloCard({ card, copies, isNew, size = 'md', flat = false, onCli
                 <Sparkles className="h-8 w-8" aria-hidden="true" />
               </span>
             )}
+            {champ && season && SeasonIcon && (
+              <>
+                {/* Sin musa, el arte genérico se tiñe con el color de la estación */}
+                {!champ.muse && <span aria-hidden="true" className="absolute inset-0" style={{ background: season.tint, mixBlendMode: 'color' }} />}
+                <SeasonIcon aria-hidden="true" className={cn('absolute -right-3 top-6 rotate-12 opacity-25', small ? 'h-14 w-14' : 'h-24 w-24')} style={{ color: season.color }} />
+                <span
+                  aria-hidden="true"
+                  className="absolute inset-x-0 bottom-0 flex items-end justify-between px-2 pb-1.5 pt-8"
+                  style={{ background: `linear-gradient(to top, rgb(9 11 16 / 0.92), transparent)` }}
+                >
+                  <span className="font-display font-extrabold leading-none tracking-tight" style={{ color: season.color, fontSize: small ? 15 : size === 'xl' ? 30 : 21 }}>
+                    {MONTH_SHORT[champ.month - 1]}
+                    <span className="ml-1 text-white/85" style={{ fontSize: '0.62em' }}>
+                      {champ.year}
+                    </span>
+                  </span>
+                  {!small && <span className="text-[9px] font-bold uppercase tracking-wider text-white/75">{season.label}</span>}
+                </span>
+              </>
+            )}
             {!flat && (
               <>
                 <span aria-hidden="true" className="holo-shine pointer-events-none absolute inset-0" />
@@ -131,21 +170,35 @@ export function HoloCard({ card, copies, isNew, size = 'md', flat = false, onCli
               </>
             )}
             <span className="absolute left-1.5 top-1.5 flex gap-1">
-              <span
-                className="rounded-md px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-ink"
-                style={{ background: style.color }}
-              >
-                {style.label}
-              </span>
+              {champ ? (
+                <span className="inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-ink" style={{ background: frameColor }}>
+                  <Crown className="h-2.5 w-2.5" aria-hidden="true" />
+                  Campeón
+                </span>
+              ) : (
+                <span
+                  className="rounded-md px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-ink"
+                  style={{ background: style.color }}
+                >
+                  {style.label}
+                </span>
+              )}
               {isNew && <span className="rounded-md bg-white px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-ink">Nueva</span>}
             </span>
+            {champ && champ.edition > 0 && !(copies && copies > 1) ? (
+              <span className="absolute right-1.5 top-1.5 rounded-md bg-black/70 px-1.5 py-0.5 text-[10px] font-bold text-white tabular" title={`Edición n.º ${champ.edition}`}>
+                #{champ.edition}
+              </span>
+            ) : null}
             {copies && copies > 1 ? (
               <span className="absolute right-1.5 top-1.5 rounded-md bg-black/75 px-1.5 py-0.5 text-[10px] font-bold text-white tabular">x{copies}</span>
             ) : null}
           </span>
-          <span className="block border-t px-2 py-1.5" style={{ borderColor: `${style.color}55` }}>
-            <span className={cn('block truncate font-display font-bold text-white', size === 'sm' ? 'text-[11px]' : size === 'xl' ? 'text-base' : 'text-[13px]')}>{card.name}</span>
-            <span className={cn('block truncate text-muted-foreground', size === 'xl' ? 'text-xs' : 'text-[10px]')}>{card.kind === 'exclusive' ? 'Carta exclusiva' : card.animeTitle}</span>
+          <span className="block border-t px-2 py-1.5" style={{ borderColor: `${frameColor}55` }}>
+            <span className={cn('block truncate font-display font-bold text-white', size === 'sm' ? 'text-[11px]' : size === 'xl' ? 'text-base' : 'text-[13px]')}>
+              {champ && size !== 'xl' ? `Campeón de ${MONTH_NAMES[champ.month - 1]}` : card.name}
+            </span>
+            <span className={cn('block truncate text-muted-foreground', size === 'xl' ? 'text-xs' : 'text-[10px]')}>{subtitle}</span>
           </span>
         </Tag>
       </div>

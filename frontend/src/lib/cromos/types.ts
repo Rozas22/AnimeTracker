@@ -8,6 +8,22 @@ export interface CardView {
   animeTitle: string | null;
   rarity: Rarity;
   kind: 'character' | 'exclusive';
+  /** Solo en las cartas de Campeón Mensual: qué mes, con cuántos puntos y su musa */
+  champion?: ChampionEdition | null;
+}
+
+export type AnimeSeason = 'WINTER' | 'SPRING' | 'SUMMER' | 'FALL';
+
+export interface ChampionEdition {
+  month: number;
+  year: number;
+  season: AnimeSeason;
+  /** N.º de edición: agosto 2026 fue la 1 */
+  edition: number;
+  /** Puntos con los que se ganó el mes (null si no constan) */
+  score: number | null;
+  /** Personaje de la temporada que ilustra la carta (null = arte genérico) */
+  muse: { name: string; anime: string } | null;
 }
 
 export interface OwnedCard extends CardView {

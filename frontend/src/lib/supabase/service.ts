@@ -6,6 +6,11 @@ import { getSupabaseServerKey, getSupabaseUrl } from './env';
 let client: SupabaseClient | null = null;
 
 export function serviceClient(): SupabaseClient {
-  client ??= createClient(getSupabaseUrl(), getSupabaseServerKey(), { auth: { autoRefreshToken: false, persistSession: false } });
+  client ??= createClient(getSupabaseUrl(), getSupabaseServerKey(), {
+    auth: { autoRefreshToken: false, persistSession: false },
+    // Next guarda en su caché de datos los fetch de las rutas; una consulta a
+    // la base de datos nunca debe salir de esa caché (devolvería datos viejos).
+    global: { fetch: (input, init) => fetch(input, { ...init, cache: 'no-store' }) },
+  });
   return client;
 }

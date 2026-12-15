@@ -92,3 +92,27 @@ export async function setCardLevelAdminAction(cardId: number, level: number): Pr
   if (error || !data?.length) return { ok: false, error: 'No tienes esa carta.' };
   return { ok: true, level: to };
 }
+
+/** Máximo por pulsación, para que un error al teclear no dispare el saldo */
+const MAX_ADMIN_COINS = 100_000;
+
+/** Te suma monedas Kurama (1 a 100.000 por vez). Solo para pruebas del admin. */
+export async function addCoinsAdminAction(amount: number): Promise<{ ok: boolean; error?: string; coins?: number }> {
+  if (!(await isAdminModeOn())) return { ok: false, error: DENIED };
+  const me = await getVerifiedAniListId();
+  const n = Math.trunc(Number(amount));
+  if (!me) return { ok: false, error: DENIED };
+  if (!(n >= 1 && n <= MAX_ADMIN_COINS)) return { ok: false, error: `Elige entre 1 y ${MAX_ADMIN_COINS.toLocaleString('es-ES')} monedas.` };
+  const { data: cur, error: readError } = await db().from('users').select('kurama_coins').eq('anilist_id', me).maybeSingle();
+  if (readError || !cur) return { ok: false, error: 'No se pudo leer tu saldo.' };
+  const next = (cur.kurama_coins ?? 0) + n;
+  // Solo actualiza si el saldo no cambió entre medias (evita pisar un gasto simultáneo)
+  const { data, error } = await db()
+    .from('users')
+    .update({ kurama_coins: next })
+    .eq('anilist_id', me)
+    .eq('kurama_coins', cur.kurama_coins)
+    .select('kurama_coins');
+  if (error || !data?.length) return { ok: false, error: 'Tu saldo cambió justo ahora. Inténtalo otra vez.' };
+  return { ok: true, coins: data[0].kurama_coins as number };
+}

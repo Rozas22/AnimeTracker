@@ -2,8 +2,8 @@
 
 import React, { useEffect, useRef, useState, useTransition } from 'react';
 import Link from 'next/link';
-import { Loader2, Plus, Search, ShieldCheck } from 'lucide-react';
-import { grantCardAdminAction, searchCardsAdminAction, setAdminModeAction, type AdminCardHit } from '@/lib/cromos/admin-actions';
+import { Coins, Loader2, Plus, Search, ShieldCheck } from 'lucide-react';
+import { addCoinsAdminAction, grantCardAdminAction, searchCardsAdminAction, setAdminModeAction, type AdminCardHit } from '@/lib/cromos/admin-actions';
 import { HoloCard } from '@/components/cromos/HoloCard';
 
 /**
@@ -20,6 +20,20 @@ export function AdminCardLab({ initialOn }: { initialOn: boolean }): React.JSX.E
   const [busyId, setBusyId] = useState<number | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const seq = useRef(0);
+  const [coinInput, setCoinInput] = useState('');
+  const [coinBusy, setCoinBusy] = useState(false);
+  const [balance, setBalance] = useState<number | null>(null);
+
+  const addCoins = async (amount: number): Promise<void> => {
+    if (coinBusy || !(amount > 0)) return;
+    setCoinBusy(true);
+    const res = await addCoinsAdminAction(amount).catch(() => ({ ok: false, error: 'No se pudieron añadir.' }) as Awaited<ReturnType<typeof addCoinsAdminAction>>);
+    setCoinBusy(false);
+    if (!res.ok) return setMessage(res.error ?? 'No se pudieron añadir.');
+    setBalance(res.coins ?? null);
+    setCoinInput('');
+    setMessage(`+${amount.toLocaleString('es-ES')} monedas. Saldo: ${(res.coins ?? 0).toLocaleString('es-ES')}.`);
+  };
 
   const search = async (q: string): Promise<void> => {
     const n = ++seq.current;
@@ -97,6 +111,52 @@ export function AdminCardLab({ initialOn }: { initialOn: boolean }): React.JSX.E
             </Link>{' '}
             y usa los controles «Admin: Nv. − / +».
           </p>
+          <div className="space-y-2 rounded-xl bg-white/[0.04] p-3">
+            <p className="flex items-center gap-1.5 text-xs font-semibold text-white">
+              <Coins className="h-4 w-4 text-amber-300" aria-hidden="true" />
+              Añadirme monedas
+              {balance !== null && <span className="font-normal text-slate-400">· saldo {balance.toLocaleString('es-ES')}</span>}
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              {[100, 1000, 10000].map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  onClick={() => void addCoins(n)}
+                  disabled={coinBusy}
+                  className="h-9 rounded-lg bg-amber-300/15 px-3 text-xs font-bold text-amber-200 hover:bg-amber-300/25 disabled:opacity-60"
+                >
+                  +{n.toLocaleString('es-ES')}
+                </button>
+              ))}
+              <form
+                className="flex items-center gap-2"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void addCoins(Math.trunc(Number(coinInput)));
+                }}
+              >
+                <label className="sr-only" htmlFor="admin-coins">
+                  Cantidad de monedas
+                </label>
+                <input
+                  id="admin-coins"
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  max={100000}
+                  value={coinInput}
+                  onChange={(e) => setCoinInput(e.target.value)}
+                  placeholder="Otra cantidad"
+                  className="h-9 w-32 rounded-lg bg-white/[0.06] px-3 text-xs text-white placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-kurama"
+                />
+                <button type="submit" disabled={coinBusy || !coinInput} className="inline-flex h-9 items-center gap-1 rounded-lg bg-kurama px-3 text-xs font-bold text-ink disabled:opacity-50">
+                  {coinBusy ? <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" /> : <Plus className="h-3 w-3" aria-hidden="true" />}
+                  Añadir
+                </button>
+              </form>
+            </div>
+          </div>
           <label className="relative block">
             <span className="sr-only">Buscar carta por nombre o anime</span>
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />

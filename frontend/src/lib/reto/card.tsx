@@ -7,10 +7,10 @@ import sharp from 'sharp';
 import type { RoundMark } from './share';
 import { MAX_SCORE } from './types';
 
-const INK = '#0c0e14';
-const LIME = '#c6f432';
-const TEXT = '#f3f4f7';
-const MUTED = '#aab0c0';
+export const INK = '#0c0e14';
+export const LIME = '#c6f432';
+export const TEXT = '#f3f4f7';
+export const MUTED = '#aab0c0';
 const COLORS: Record<RoundMark, string> = { good: LIME, partial: '#e3b341', miss: '#e04a66', none: '#2a2f3b' };
 
 interface Assets {
@@ -35,7 +35,7 @@ async function buildAssets(): Promise<Assets> {
   };
 }
 
-function loadAssets(): Promise<Assets> {
+export function loadAssets(): Promise<Assets> {
   if (assets) return assets;
   const pending = buildAssets().catch((e: unknown) => {
     assets = null;
@@ -45,7 +45,7 @@ function loadAssets(): Promise<Assets> {
   return pending;
 }
 
-function Brand({ logo, size }: { logo: string; size: number }): React.JSX.Element {
+export function Brand({ logo, size }: { logo: string; size: number }): React.JSX.Element {
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: size * 0.3 }}>
       {/* eslint-disable-next-line @next/next/no-img-element */}

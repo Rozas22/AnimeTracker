@@ -8,6 +8,8 @@ import { cn } from '@/lib/utils';
 import { MONTH_NAMES, MONTH_SHORT } from '@/lib/cromos/champion';
 import { PACKS, RARITIES, RARITY_STYLES, type PackType, type Rarity } from '@/lib/cromos/rarity';
 import type { WrappedData } from '@/lib/wrapped/types';
+import { WrappedShare } from './WrappedShare';
+import { trackWrappedFinishedAction } from '@/lib/wrapped/actions';
 
 /** Lo que dura cada historia antes de pasar sola */
 const SLIDE_MS = 7000;
@@ -446,7 +448,7 @@ function buildSlides(d: WrappedData): Slide[] {
 }
 
 /** Resumen final (la tarjeta para compartir llega en la fase C). */
-function FinalSlide({ d, onReplay, onClose }: { d: WrappedData; onReplay: () => void; onClose: () => void }): React.JSX.Element {
+function FinalSlide({ d, showName, onReplay, onClose }: { d: WrappedData; showName: boolean; onReplay: () => void; onClose: () => void }): React.JSX.Element {
   const stats: Array<[string, string]> = [
     ['Episodios', fmt(d.anime.episodes)],
     ['Horas', fmt(Math.round(d.anime.minutes / 60))],
@@ -476,7 +478,10 @@ function FinalSlide({ d, onReplay, onClose }: { d: WrappedData; onReplay: () => 
           </div>
         </Rise>
       )}
-      <Rise i={3} className="flex gap-2">
+      <Rise i={3}>
+        <WrappedShare year={d.year} initialShowName={showName} />
+      </Rise>
+      <Rise i={4} className="flex gap-2">
         <button type="button" onClick={onReplay} className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-white/[0.1] text-sm font-bold text-white hover:bg-white/[0.16]">
           <RotateCcw className="h-4 w-4" aria-hidden="true" /> Ver otra vez
         </button>
@@ -494,7 +499,7 @@ function FinalSlide({ d, onReplay, onClose }: { d: WrappedData; onReplay: () => 
  * izquierda para volver, mantén pulsado para pausar. Con teclado: flechas,
  * espacio para pausar y Esc para salir.
  */
-export function WrappedStories({ data }: { data: WrappedData }): React.JSX.Element {
+export function WrappedStories({ data, showName = false }: { data: WrappedData; showName?: boolean }): React.JSX.Element {
   const router = useRouter();
   const slides = useMemo(() => buildSlides(data), [data]);
   const total = slides.length + 1; // + resumen final
@@ -506,6 +511,14 @@ export function WrappedStories({ data }: { data: WrappedData }): React.JSX.Eleme
   const isLast = index === total - 1;
 
   const close = useCallback(() => router.push('/'), [router]);
+
+  // Métrica anónima: llegó al resumen final (una vez por visita)
+  const counted = useRef(false);
+  useEffect(() => {
+    if (!isLast || counted.current) return;
+    counted.current = true;
+    void trackWrappedFinishedAction().catch(() => undefined);
+  }, [isLast]);
   const go = useCallback(
     (to: number) => {
       elapsed.current = 0;
@@ -562,7 +575,7 @@ export function WrappedStories({ data }: { data: WrappedData }): React.JSX.Eleme
   }, []);
 
   const onPointerDown = (e: React.PointerEvent): void => {
-    if ((e.target as HTMLElement).closest('button, a')) return;
+    if ((e.target as HTMLElement).closest('button, a, input, label')) return;
     pressAt.current = performance.now();
     setPaused(true);
   };
@@ -617,7 +630,7 @@ export function WrappedStories({ data }: { data: WrappedData }): React.JSX.Eleme
           setPaused(false);
         }}>
           <div key={index} className="h-full">
-            {slide ? slide.body : <FinalSlide d={data} onReplay={() => go(0)} onClose={close} />}
+            {slide ? slide.body : <FinalSlide d={data} showName={showName} onReplay={() => go(0)} onClose={close} />}
           </div>
         </div>
       </div>

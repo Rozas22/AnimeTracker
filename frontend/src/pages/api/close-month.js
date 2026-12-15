@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { getSupabaseUrl, getSupabaseServerKey } from '../../lib/supabase/env';
 import { rewardMonthlyPodium } from '../../lib/cromos/podium';
+import { recordLeagueMonth } from '../../lib/wrapped/league-history';
 
 /**
  * /api/close-month
@@ -89,6 +90,9 @@ export default async function handler(req, res) {
 
         // Cromos del podio (antes de poner los puntos a cero; cada premio se da una sola vez)
         await rewardMonthlyPodium(prevMonth, prevYear);
+
+        // Foto de la clasificación del mes para el Wrapped (solo lectura, antes del reinicio)
+        await recordLeagueMonth(prevMonth, prevYear);
 
         // Reset monthly points
         await supabase.from('users')

@@ -15,7 +15,10 @@ export type MetricEvent =
   | 'guest_saved'
   | 'signup_after_play'
   | 'league_created'
-  | 'league_joined';
+  | 'league_joined'
+  | 'wrapped_opened'
+  | 'wrapped_finished'
+  | 'wrapped_shared';
 
 /* Las tablas de métricas no están en los tipos generados de Supabase */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -57,6 +60,9 @@ export interface MetricsReport {
     signups: number;
     leaguesCreated: number;
     leaguesJoined: number;
+    wrappedOpened: number;
+    wrappedFinished: number;
+    wrappedShared: number;
   };
   daily: Array<{ day: string; visits: number; sharedVisits: number; started: number; finished: number; shared: number; signups: number; leagues: number }>;
   retention: { players: number; cohorts: Array<{ days: number; eligible: number; retained: number }> };
@@ -91,6 +97,9 @@ export async function getMetricsReport(days: number): Promise<MetricsReport> {
       signups: sum('signup_after_play'),
       leaguesCreated: sum('league_created'),
       leaguesJoined: sum('league_joined'),
+      wrappedOpened: sum('wrapped_opened'),
+      wrappedFinished: sum('wrapped_finished'),
+      wrappedShared: sum('wrapped_shared'),
     },
     daily: dayList
       .map((day) => ({

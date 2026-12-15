@@ -2,6 +2,7 @@ import React from 'react';
 import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
 import { getVerifiedAniListId } from '@/lib/session-server';
+import { countMetric } from '@/lib/metrics/server';
 import { getWrapped, wrappedWindow } from '@/lib/wrapped/server';
 import { WrappedExperience } from '@/components/wrapped/WrappedExperience';
 
@@ -17,5 +18,6 @@ export default async function WrappedYearPage({ params }: { params: { year: stri
   if (year === wrappedWindow().year) redirect('/wrapped');
   const result = await getWrapped(me, year);
   if (!result.ok) notFound();
-  return <WrappedExperience year={year} initial={result.data} />;
+  await countMetric('wrapped_opened', 'past', me);
+  return <WrappedExperience year={year} initial={result.data} showName={result.showName} />;
 }

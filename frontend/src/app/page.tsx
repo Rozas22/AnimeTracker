@@ -17,6 +17,8 @@ import { getVerifiedAniListId } from '@/lib/session-server';
 import { waitUntil } from '@vercel/functions';
 import { syncWatchlist } from '@/lib/notifications/server';
 import { WrappedBanner } from '@/components/wrapped/WrappedBanner';
+import { WrappedHistory } from '@/components/wrapped/WrappedHistory';
+import { wrappedYears } from '@/lib/wrapped/history';
 import { wrappedWindow } from '@/lib/wrapped/server';
 
 const REAL_AVATAR_URL =
@@ -102,10 +104,11 @@ async function DashboardContent(): Promise<React.JSX.Element> {
   ]);
 
   const mePromise = getVerifiedAniListId();
-  const [collectionResult, cromos, me] = await Promise.all([
+  const [collectionResult, cromos, me, pastWrapped] = await Promise.all([
     getUserAnimeCollectionAction({ userId: authData.anilistId }),
     mePromise.then((id) => (id ? getProfileCromos(id).catch(() => null) : null)),
     mePromise,
+    mePromise.then((id) => (id ? wrappedYears(id).catch(() => []) : [])),
   ]);
 
   // Series en Viendo / Planeado para los avisos de episodios (sin hacer esperar a la página)
@@ -139,6 +142,8 @@ async function DashboardContent(): Promise<React.JSX.Element> {
       .sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0))[0] ?? null;
 
   const wrapped = wrappedWindow();
+  // El del año en curso ya tiene su banner en diciembre
+  const historyYears = pastWrapped.filter((y) => !(wrapped.open && y === wrapped.year));
 
   return (
     <div className="space-y-8">
@@ -167,6 +172,8 @@ async function DashboardContent(): Promise<React.JSX.Element> {
         totalEpisodesWatched={unifiedEpisodes}
         achievements={achievements}
       />
+
+      {historyYears.length > 0 && <WrappedHistory years={historyYears} />}
     </div>
   );
 }

@@ -14,7 +14,7 @@ const MAX_POLLS = 20;
  * Si es la primera vez y tienes mucha actividad, el resumen se prepara en
  * varias tandas: se espera aquí hasta tenerlo completo y luego se abren las historias.
  */
-export function WrappedExperience({ year, initial }: { year: number; initial: WrappedData }): React.JSX.Element {
+export function WrappedExperience({ year, initial, showName = false }: { year: number; initial: WrappedData; showName?: boolean }): React.JSX.Element {
   const [data, setData] = useState(initial);
   const [polls, setPolls] = useState(0);
   const waiting = data.partial && polls < MAX_POLLS;
@@ -40,5 +40,5 @@ export function WrappedExperience({ year, initial }: { year: number; initial: Wr
       </div>
     );
   }
-  return <WrappedStories data={data} />;
+  return <WrappedStories data={data} showName={showName} />;
 }

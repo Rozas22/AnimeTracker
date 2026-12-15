@@ -2,6 +2,7 @@
 
 import { cookies } from 'next/headers';
 import { getVerifiedAniListId } from '@/lib/session-server';
+import { countMetric } from '@/lib/metrics/server';
 import { getWrapped, setWrappedShowName, wrappedWindow, type WrappedResult } from './server';
 
 /**
@@ -19,4 +20,10 @@ export async function setWrappedShowNameAction(year: number, show: boolean): Pro
   const me = await getVerifiedAniListId();
   if (!me) return { ok: false };
   return { ok: await setWrappedShowName(me, Number(year), Boolean(show)) };
+}
+
+/** Cuenta (sin guardar quién) que alguien llegó al resumen final. Tu cuenta no cuenta. */
+export async function trackWrappedFinishedAction(): Promise<void> {
+  const me = await getVerifiedAniListId();
+  if (me) await countMetric('wrapped_finished', 'all', me);
 }

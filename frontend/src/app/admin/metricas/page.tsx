@@ -100,6 +100,14 @@ export default async function MetricasPage({ searchParams }: { searchParams: { d
             <Stat label="Ligas creadas" value={report.totals.leaguesCreated} note={`${nf.format(report.totals.leaguesJoined)} entradas a ligas`} />
           </div>
 
+          {report.totals.wrappedOpened > 0 && (
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+              <Stat label="Wrapped abiertos" value={report.totals.wrappedOpened} />
+              <Stat label="Wrapped vistos enteros" value={report.totals.wrappedFinished} note={`${Math.round((report.totals.wrappedFinished / report.totals.wrappedOpened) * 100)} % de los abiertos`} />
+              <Stat label="Imágenes de Wrapped" value={report.totals.wrappedShared} note="creadas para compartir" />
+            </div>
+          )}
+
           <div className="grid gap-4 lg:grid-cols-2">
             <Funnel t={report.totals} />
             <section className="rounded-[18px] bg-card p-5" style={card} aria-labelledby="retencion">

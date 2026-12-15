@@ -16,6 +16,8 @@ import { getProfileCromos } from '@/lib/cromos/server';
 import { getVerifiedAniListId } from '@/lib/session-server';
 import { waitUntil } from '@vercel/functions';
 import { syncWatchlist } from '@/lib/notifications/server';
+import { WrappedBanner } from '@/components/wrapped/WrappedBanner';
+import { wrappedWindow } from '@/lib/wrapped/server';
 
 const REAL_AVATAR_URL =
   'https://s4.anilist.co/file/anilistcdn/user/avatar/large/b7952169-aN2k8haFFNOq.png';
@@ -136,8 +138,11 @@ async function DashboardContent(): Promise<React.JSX.Element> {
       .filter((e) => (e.status === 'CURRENT' || e.status === 'REPEATING') && e.media.bannerImage)
       .sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0))[0] ?? null;
 
+  const wrapped = wrappedWindow();
+
   return (
     <div className="space-y-8">
+      {me && wrapped.open && <WrappedBanner year={wrapped.year} />}
       <ProfileBillboard
         anilistUser={anilistUser}
         initialProfile={supabaseProfile}

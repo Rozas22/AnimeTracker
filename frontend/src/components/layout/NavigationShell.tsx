@@ -16,6 +16,7 @@ import {
   Settings,
   Sparkles,
   GalleryVerticalEnd,
+  Gift,
   type LucideIcon,
   LogOut,
 } from 'lucide-react';
@@ -96,6 +97,16 @@ const NAV_ITEMS: readonly NavItem[] = [
   },
 ] as const;
 
+/** El Kurama Wrapped se abre todo diciembre: entrada extra en el menú ese mes */
+const WRAPPED_ITEM: NavItem = { label: 'Tu Wrapped', shortLabel: 'Wrapped', href: '/wrapped', icon: Gift, badge: 'Nuevo', showInMobileBar: false };
+
+function useIsDecember(): boolean {
+  // Se calcula en el navegador tras montar: así no cambia el HTML del servidor
+  const [dec, setDec] = useState(false);
+  useEffect(() => setDec(new Date().getMonth() === 11), []);
+  return dec;
+}
+
 /** Cuenta usada solo en desarrollo local cuando no hay sesión */
 const DEV_ANILIST_ID = 7952169;
 
@@ -116,6 +127,7 @@ export function NavigationShell({
   initialEpisodesWatched,
 }: NavigationShellProps): React.JSX.Element {
   const pathname = usePathname() ?? '/';
+  const isDecember = useIsDecember();
   // Aplica al <html> la preferencia de animación de marcos guardada en este dispositivo
   useFrameMotionPref();
   const { profile } = useSupabaseUser(
@@ -203,7 +215,7 @@ export function NavigationShell({
 
         {/* Navigation Links */}
         <nav className="flex-1 space-y-1.5 px-3 py-6 overflow-y-auto">
-          {NAV_ITEMS.map((item) => {
+          {(isDecember ? [WRAPPED_ITEM, ...NAV_ITEMS] : NAV_ITEMS).map((item) => {
             const active = isRouteActive(item.href);
             const Icon = item.icon;
 
@@ -342,6 +354,19 @@ export function NavigationShell({
                 Nv.{unifiedLevel.computedLevel}
               </span>
             </Link>
+
+            {isDecember && (
+              <Link
+                href="/wrapped"
+                aria-label="Tu Kurama Wrapped"
+                className={cn(
+                  'relative rounded-xl border p-2 transition-colors',
+                  pathname.startsWith('/wrapped') ? 'border-transparent bg-popover text-kurama' : 'border-transparent bg-card text-kurama hover:text-white'
+                )}
+              >
+                <Gift className="h-4 w-4" />
+              </Link>
+            )}
 
             <Link
               href="/cromos"

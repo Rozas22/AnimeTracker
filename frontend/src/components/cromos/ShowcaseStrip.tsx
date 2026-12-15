@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import Image from 'next/image';
 import { cn } from '@/lib/utils';
 import { LEVEL_NAMES, RARITY_STYLES } from '@/lib/cromos/rarity';
+import { cardLook } from '@/lib/cromos/card-look';
 import type { CardView } from '@/lib/cromos/types';
 import { CardLightbox } from './CardLightbox';
 
@@ -35,6 +36,16 @@ export function ShowcaseStrip({ cards, size = 'xs', className }: { cards: CardVi
           >
             {c.imageUrl && (
               <Image src={c.imageUrl} alt="" fill sizes={size === 'xs' ? '22px' : '46px'} className="object-cover" unoptimized={c.imageUrl.startsWith('http')} />
+            )}
+            {/* Sello del nivel (Nv. 3+), como en la carta grande */}
+            {cardLook(level).seal && (
+              <span
+                aria-hidden="true"
+                className={cn('card-seal absolute bottom-0 right-0', size === 'xs' ? '!h-[11px] !w-[11px] !text-[7px]' : '!h-[16px] !w-[16px] !text-[9px]')}
+                data-seal={cardLook(level).seal!}
+              >
+                {level}
+              </span>
             )}
           </span>
           );

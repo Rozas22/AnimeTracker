@@ -5,6 +5,7 @@ import Image from 'next/image';
 import { Coins, Crown, Flower2, Leaf, Snowflake, Sparkles, Star, Sun, Zap } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { LEVEL_NAMES, RARITY_STYLES, cardPower, cardTribute } from '@/lib/cromos/rarity';
+import { cardLook } from '@/lib/cromos/card-look';
 import { MONTH_NAMES, MONTH_SHORT, SEASON_STYLES } from '@/lib/cromos/champion';
 import type { AnimeSeason, CardView } from '@/lib/cromos/types';
 import { CardFrameOrnaments } from './CardFrameOrnaments';
@@ -33,6 +34,8 @@ export interface HoloCardProps {
   levelMotion?: boolean;
   /** Reacciona a cada toque según su nivel (vista ampliada) */
   tapFx?: boolean;
+  /** En el escaparate: se eleva al pasar el ratón */
+  showcase?: boolean;
   className?: string;
 }
 
@@ -48,7 +51,7 @@ const IMAGE_SIZES = { sm: '120px', md: '170px', lg: '260px', xl: '(max-width: 64
  * Carta coleccionable: marco por rareza y brillo holográfico que sigue al
  * ratón o al dedo. Las épicas y míticas brillan más y llevan destellos.
  */
-export function HoloCard({ card, copies, isNew, size = 'md', flat = false, onClick, selected, touchTilt = false, levelMotion = false, tapFx = false, className }: HoloCardProps): React.JSX.Element {
+export function HoloCard({ card, copies, isNew, size = 'md', flat = false, onClick, selected, touchTilt = false, levelMotion = false, tapFx = false, showcase = false, className }: HoloCardProps): React.JSX.Element {
   const ref = useRef<HTMLDivElement>(null);
   const frame = useRef<number | null>(null);
   const style = RARITY_STYLES[card.rarity];
@@ -62,6 +65,8 @@ export function HoloCard({ card, copies, isNew, size = 'md', flat = false, onCli
   // Nivel de la copia (solo cartas de personaje): 2 pulida · 3 brillante · 4 radiante · 5 maestría
   const level = card.kind === 'character' ? Math.min(5, Math.max(1, Math.trunc(card.level ?? 1))) : 1;
   const awakened = level >= 5;
+  // Silueta, marco, sello y toque del nivel (card-look.ts)
+  const look = cardLook(level);
   const holo = flat ? 0 : level >= 3 ? Math.max(style.holo, 0.6) : style.holo;
   // Poder y tributo de la carta (ver CARD_LEVELS): se ven en el pie salvo en miniatura
   const showStats = card.kind === 'character' && size !== 'sm';
@@ -98,21 +103,44 @@ export function HoloCard({ card, copies, isNew, size = 'md', flat = false, onCli
 
   // Reacción al tocar: pulso de la carta (Web Animations, compone con el giro)
   // y capas de efectos que se montan en cada toque y se quitan solas
-  const [taps, setTaps] = useState<number[]>([]);
+  // La carta se hunde hacia el punto tocado y rebota (rotate/scale sueltos:
+  // se suman al giro que sigue al cursor sin pisarlo)
+  const [taps, setTaps] = useState<Array<{ id: number; x: number; y: number }>>([]);
   const tapSeq = useRef(0);
-  const onTap = (): void => {
+  const onTap = (e: React.MouseEvent<HTMLDivElement>): void => {
     if (!tapFx || flat) return;
     const el = ref.current;
-    const reduceMotion = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (el && !reduceMotion && typeof el.animate === 'function') {
-      const k = level >= 5 ? 0.08 : level >= 3 ? 0.06 : 0.04;
-      el.animate([{ scale: '1' }, { scale: String(1 - k) }, { scale: String(1 + k) }, { scale: '1' }], { duration: level >= 4 ? 520 : 380, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' });
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    // Con teclado el clic no trae posición: se usa el centro
+    const keyboard = e.detail === 0;
+    const px = keyboard ? 0.5 : Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
+    const py = keyboard ? 0.5 : Math.min(1, Math.max(0, (e.clientY - rect.top) / rect.height));
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!reduceMotion && typeof el.animate === 'function') {
+      const { tilt, squash, duration } = look.tap;
+      const dx = px - 0.5;
+      const dy = py - 0.5;
+      const dist = Math.hypot(dx, dy);
+      // Eje perpendicular al punto: ese lado se hunde. En el centro solo se aplasta.
+      const ax = dist > 0.04 ? (-dy / dist).toFixed(3) : '1';
+      const ay = dist > 0.04 ? (dx / dist).toFixed(3) : '0';
+      const deg = dist > 0.04 ? tilt * Math.min(1, dist * 2.2) : 0;
+      el.animate(
+        [
+          { rotate: `${ax} ${ay} 0 0deg`, scale: '1' },
+          { rotate: `${ax} ${ay} 0 ${deg}deg`, scale: String(1 - squash), offset: 0.28 },
+          { rotate: `${ax} ${ay} 0 ${-deg * 0.35}deg`, scale: String(1 + squash * 0.6), offset: 0.62 },
+          { rotate: `${ax} ${ay} 0 0deg`, scale: '1' },
+        ],
+        { duration, easing: 'cubic-bezier(0.25, 0.9, 0.3, 1)' }
+      );
     }
     const id = ++tapSeq.current;
     // Como mucho 3 reacciones a la vez aunque se toque muy rápido
-    setTaps((t) => [...t.slice(-2), id]);
+    setTaps((t) => [...t.slice(-2), { id, x: px * 100, y: py * 100 }]);
   };
-  const tapDone = useCallback((id: number) => setTaps((t) => t.filter((x) => x !== id)), []);
+  const tapDone = useCallback((id: number) => setTaps((t) => t.filter((x) => x.id !== id)), []);
 
   const reset = useCallback(() => {
     const el = ref.current;
@@ -126,7 +154,7 @@ export function HoloCard({ card, copies, isNew, size = 'md', flat = false, onCli
   const Tag = onClick ? 'button' : 'div';
 
   return (
-    <div className={cn(SIZES[size], 'shrink-0', className)} style={{ perspective: '800px' }}>
+    <div className={cn('holo-wrap', SIZES[size], 'shrink-0', className)} data-showcase={showcase && !flat ? 'true' : undefined} style={{ perspective: '800px' }}>
       <div
         ref={ref}
         onPointerMove={(e) => move(e.clientX, e.clientY)}
@@ -137,10 +165,14 @@ export function HoloCard({ card, copies, isNew, size = 'md', flat = false, onCli
         data-level={level > 1 ? level : undefined}
         data-shape={level > 1 ? 'true' : undefined}
         data-motion={levelMotion && !flat ? 'true' : undefined}
-        className={cn('holo-card relative aspect-[5/7] w-full rounded-[14px] p-[3px]', flat && 'pointer-events-auto')}
+        className={cn('holo-card relative aspect-[5/7] w-full rounded-[14px]', flat && 'pointer-events-auto')}
         style={
           {
             '--holo': holo,
+            '--bw': `max(3px, ${look.frame}cqw)`,
+            '--cut': `${look.cut}cqw`,
+            '--notch': `${look.notch}cqw`,
+            '--arch': `${look.arch}cqw`,
             '--c1': frameColor,
             '--c2': frameAccent,
             boxShadow: selected
@@ -162,7 +194,7 @@ export function HoloCard({ card, copies, isNew, size = 'md', flat = false, onCli
           aria-pressed={onClick && selected !== undefined ? selected : undefined}
           className="holo-inner relative flex h-full w-full flex-col overflow-hidden rounded-[11px] bg-[#11141b] text-left"
         >
-          <span className={cn('block overflow-hidden', awakened ? 'absolute inset-0' : 'relative flex-1')}>
+          <span className={cn('holo-art block overflow-hidden', awakened ? 'absolute inset-0' : 'relative flex-1')}>
             {card.imageUrl ? (
               <Image
                 src={card.imageUrl}
@@ -203,9 +235,22 @@ export function HoloCard({ card, copies, isNew, size = 'md', flat = false, onCli
                 {(card.rarity === 'epic' || card.rarity === 'mythic' || level >= 3) && (
                   <span aria-hidden="true" className="holo-sparkle pointer-events-none absolute inset-0" />
                 )}
-                {level >= 4 && <span aria-hidden="true" className="holo-foil pointer-events-none absolute inset-0" />}
+                {level >= 3 && <span aria-hidden="true" className="card-finish" />}
                 <span aria-hidden="true" className="holo-glare pointer-events-none absolute inset-0" />
               </>
+            )}
+            <span aria-hidden="true" className="card-bezel" />
+            {look.seal && (
+              <span
+                aria-hidden="true"
+                title={`Nivel ${level} · ${LEVEL_NAMES[level]}`}
+                className={cn('card-seal absolute right-1.5 z-10', !awakened && 'bottom-1.5')}
+                // En Maestría la imagen ocupa toda la carta: el sello va sobre el pie, que crece con el pico
+                style={awakened ? { bottom: `calc(${small ? 40 : 50}px + var(--arch))` } : undefined}
+                data-seal={look.seal}
+              >
+                {level}
+              </span>
             )}
             <span className="holo-badge-tl absolute left-1.5 top-1.5 flex gap-1">
               {champ ? (
@@ -225,7 +270,8 @@ export function HoloCard({ card, copies, isNew, size = 'md', flat = false, onCli
             </span>
             {level > 1 && (
               <span
-                className={cn('absolute z-10 flex items-center gap-[1px] rounded-md bg-black/70 px-1 py-0.5', awakened ? 'bottom-[46px] left-1.5' : 'bottom-1.5 left-1.5', small && awakened && 'bottom-[38px]')}
+                className={cn('absolute left-1.5 z-10 flex items-center gap-[1px] rounded-md bg-black/70 px-1 py-0.5', !awakened && 'bottom-1.5')}
+                style={awakened ? { bottom: `calc(${small ? 38 : 46}px + var(--arch))` } : undefined}
                 title={`Nivel ${level} · ${LEVEL_NAMES[level]}`}
               >
                 <span className="sr-only">
@@ -247,7 +293,7 @@ export function HoloCard({ card, copies, isNew, size = 'md', flat = false, onCli
             ) : null}
           </span>
           <span
-            className={cn('block border-t px-2 py-1.5', awakened && 'relative mt-auto border-transparent bg-gradient-to-t from-black/95 via-black/80 to-black/40 pt-3', awakened && !small && 'pb-3.5')}
+            className={cn('holo-footer block border-t px-2 py-1.5', awakened && 'relative mt-auto border-transparent bg-gradient-to-t from-black/95 via-black/80 to-black/40 pt-3', awakened && !small && 'pb-3.5')}
             style={awakened ? undefined : { borderColor: `${frameColor}55` }}
           >
             <span className={cn('block truncate font-display font-bold text-white', size === 'sm' ? 'text-[11px]' : size === 'xl' ? 'text-base' : 'text-[13px]')}>
@@ -274,8 +320,8 @@ export function HoloCard({ card, copies, isNew, size = 'md', flat = false, onCli
           </span>
         </Tag>
         <CardFrameOrnaments level={level} small={small} />
-        {taps.map((id) => (
-          <CardTapFx key={id} level={level} coins={card.kind === 'character' ? tribute : undefined} onDone={() => tapDone(id)} />
+        {taps.map((t) => (
+          <CardTapFx key={t.id} level={level} x={t.x} y={t.y} coins={card.kind === 'character' ? tribute : undefined} onDone={() => tapDone(t.id)} />
         ))}
       </div>
     </div>

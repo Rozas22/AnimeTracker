@@ -6,6 +6,7 @@ import { NavigationShell } from '@/components/layout/NavigationShell';
 import { TelemetryTracker } from '@/components/TelemetryTracker';
 import { SESSION_COOKIES } from '@/lib/session';
 import './globals.css';
+import '@/styles/cromos-levels.css';
 
 export const viewport: Viewport = {
   themeColor: '#0c0e14',

@@ -25,7 +25,7 @@ export function ShowcaseGallery({ cards, size = 'md', className }: { cards: Ligh
       >
         {cards.map((c, i) => (
           <li key={c.id} className="shrink-0 snap-start scroll-ml-4 sm:scroll-ml-2">
-            <HoloCard card={c} copies={c.copies} size={size} levelMotion onClick={() => setOpen(i)} />
+            <HoloCard card={c} copies={c.copies} size={size} levelMotion showcase onClick={() => setOpen(i)} />
           </li>
         ))}
       </ul>

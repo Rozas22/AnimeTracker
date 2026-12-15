@@ -1,0 +1,452 @@
+/* ════════════════════════════════════════════════════════════════════════
+   Cromos · Niveles de la carta (Nv. 1-5)
+   ────────────────────────────────────────────────────────────────────────
+   Capas de cada carta, de atrás hacia delante:
+     .card-aura      resplandor detrás (Nv. 3+)
+     .holo-frame     silueta y material del marco
+     .holo-inner     interior recortado con la misma silueta
+       img           ilustración (nítida: nada la tapa de lleno)
+       .card-finish  acabado SOLO en los bordes del dibujo (máscara)
+       .card-bezel   bisel interior: filo y sombra hacia dentro
+     .card-ornaments líneas grabadas, gemas, esquineras, cresta (SVG)
+     .tapfx          reacción al toque, contenida en la carta
+   Las medidas salen de CARD_LOOKS (src/lib/cromos/card-look.ts): HoloCard
+   pone --bw (grosor), --cut (bisel), --notch (muesca) y --arch (pico de
+   Maestría) en cqw, y .holo-wrap es el contenedor (1cqw = 1 % del ancho).
+   ════════════════════════════════════════════════════════════════════════ */
+
+@property --card-angle {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
+}
+
+.holo-wrap {
+  container-type: inline-size;
+}
+.holo-card {
+  --bw: 3px;
+  --cut: 0px;
+  --notch: 0px;
+  --arch: 0px;
+  padding: var(--bw);
+}
+
+/* ─── Ilustración nítida ─────────────────────────────────────────────────
+   El brillo arcoíris y el reflejo ya no se pintan a plena fuerza sobre la
+   cara: soft-light en vez de color-dodge, y una máscara que deja limpio el
+   centro de la carta. */
+.holo-shine {
+  mix-blend-mode: soft-light;
+  opacity: calc(var(--holo) * 0.85);
+  -webkit-mask-image: radial-gradient(ellipse 62% 50% at 50% 40%, rgb(0 0 0 / 0.12) 35%, #000 95%);
+  mask-image: radial-gradient(ellipse 62% 50% at 50% 40%, rgb(0 0 0 / 0.12) 35%, #000 95%);
+}
+.holo-glare {
+  background: radial-gradient(circle at var(--mx) var(--my), rgb(255 255 255 / 0.42), rgb(255 255 255 / 0.06) 38%, transparent 62%);
+}
+.holo-card[data-shape] .holo-art img {
+  filter: contrast(1.04) saturate(1.06);
+}
+
+/* ─── Silueta ────────────────────────────────────────────────────────────
+   Un único polígono para todos los niveles: con --notch/--arch a 0 se
+   queda en bisel simple (Nv. 2) y con --cut a 0 sería el rectángulo. El
+   marco usa las medidas exteriores y el interior las suyas, metidas hacia
+   dentro lo que mide el marco (0,586 = 2 − √2 para el bisel a 45°). */
+.holo-card[data-shape] {
+  /* La sombra rectangular no sigue el recorte: se cambia por una que sí */
+  box-shadow: none !important;
+  filter: drop-shadow(0 14px 16px rgb(0 0 0 / 0.55));
+}
+.holo-card[data-shape] .holo-frame {
+  --c: var(--cut);
+  --n: var(--notch);
+  --a: var(--arch);
+}
+.holo-card[data-shape] .holo-inner,
+.holo-card[data-shape] .tapfx-clip {
+  --c: max(0px, calc(var(--cut) - 0.586 * var(--bw)));
+  --n: max(0px, calc(var(--notch) - 0.6 * var(--bw)));
+  --a: var(--arch);
+}
+.holo-card[data-shape] .holo-frame,
+.holo-card[data-shape] .holo-inner,
+.holo-card[data-shape] .tapfx-clip {
+  border-radius: 0;
+  clip-path: polygon(
+    0 calc(var(--c) + var(--a)), var(--c) var(--a), 36% var(--a), 50% 0, 64% var(--a), calc(100% - var(--c)) var(--a), 100% calc(var(--c) + var(--a)),
+    100% calc(50% - var(--n)), calc(100% - var(--n)) 50%, 100% calc(50% + var(--n)),
+    100% calc(100% - var(--c) - var(--a)), calc(100% - var(--c)) calc(100% - var(--a)), 64% calc(100% - var(--a)), 50% 100%, 36% calc(100% - var(--a)), var(--c) calc(100% - var(--a)), 0 calc(100% - var(--c) - var(--a)),
+    0 calc(50% + var(--n)), var(--n) 50%, 0 calc(50% - var(--n))
+  );
+}
+/* Las etiquetas de las esquinas se apartan del bisel y del pico */
+.holo-card[data-shape] .holo-badge-tl {
+  left: max(6px, calc(var(--cut) * 0.6));
+  top: max(6px, calc(var(--cut) * 0.6 + var(--arch)));
+}
+.holo-card[data-shape] .holo-badge-tr {
+  right: max(6px, calc(var(--cut) * 0.6));
+  top: max(6px, calc(var(--cut) * 0.6 + var(--arch)));
+}
+
+/* El pie (nombre y datos) se aparta de las esquinas biseladas y del pico */
+.holo-card[data-shape] .holo-footer {
+  padding-left: max(8px, calc(var(--cut) * 0.55));
+  padding-right: max(8px, calc(var(--cut) * 0.55));
+}
+.holo-card[data-level='5'] .holo-footer {
+  padding-bottom: calc(var(--arch) + 6px);
+}
+
+/* ─── Material del marco ─────────────────────────────────────────────────
+   Nv. 1 base (color de la rareza) · Nv. 2 acero cepillado · Nv. 3 cromo ·
+   Nv. 4 oro con foil · Nv. 5 doble marco de fuego (el filo de oro lo
+   dibuja el SVG). El reflejo de ::before cruza el marco al pasar el ratón. */
+.holo-frame {
+  overflow: hidden;
+}
+.holo-card[data-level='2'] .holo-frame {
+  background:
+    repeating-linear-gradient(90deg, rgb(255 255 255 / 0.07) 0 1px, transparent 1px 3px),
+    linear-gradient(135deg, #6f7787, #e9edf3 28%, #9aa3b1 50%, #f4f6fa 72%, #6f7787);
+}
+.holo-card[data-level='3'] .holo-frame {
+  background:
+    linear-gradient(160deg, #4b5263, #ffffff 18%, #9fa9bb 36%, #e8f0ff 52%, #5e6678 70%, #dfe7f5 88%, #4b5263),
+    var(--c1);
+  background-blend-mode: luminosity, normal;
+}
+.holo-card[data-level='4'] .holo-frame {
+  background: linear-gradient(120deg, #8a5a12, #ffd86b 25%, #fff3c4 35%, #e0a526 50%, #ffd86b 70%, #8a5a12);
+  background-size: 250% 250%;
+}
+.holo-card[data-motion='true'][data-level='4'] .holo-frame {
+  animation: card-frame-shift 4s linear infinite;
+}
+.holo-card[data-level='5'] .holo-frame {
+  background: conic-gradient(from var(--card-angle), #7a1d05, #ff7a18, #ffd86b, #fff3c4, #ff4d00, #ffb347, #7a1d05);
+}
+.holo-card[data-motion='true'][data-level='5'] .holo-frame {
+  animation: card-border-spin 3.5s linear infinite;
+}
+/* Reflejo que cruza el marco (Nv. 2+), sigue al cursor y barre al pasar */
+.holo-card[data-shape] .holo-frame::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 38%, rgb(255 255 255 / 0.75) 50%, transparent 62%);
+  background-size: 300% 100%;
+  background-position: calc(150% - var(--mx)) 0;
+  mix-blend-mode: overlay;
+  transition: background-position 0.9s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@media (hover: hover) {
+  .holo-wrap:hover .holo-card[data-shape]:not([data-active='true']) .holo-frame::before {
+    background-position: -50% 0;
+  }
+}
+/* Foil del marco (Nv. 4-5): solo en la franja del marco, nunca en el dibujo */
+.holo-card[data-level='4'] .holo-frame::after,
+.holo-card[data-level='5'] .holo-frame::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  mix-blend-mode: color-dodge;
+  opacity: 0.45;
+  background: linear-gradient(115deg, hsl(320 100% 60%), hsl(190 100% 55%) 20%, hsl(60 100% 55%) 40%, hsl(140 95% 50%) 60%, hsl(275 100% 62%) 80%, hsl(320 100% 60%));
+  background-size: 250% 250%;
+  background-position: var(--mx) var(--my);
+  transition: opacity 0.3s ease-out;
+}
+.holo-card[data-active='true'][data-level='4'] .holo-frame::after,
+.holo-card[data-active='true'][data-level='5'] .holo-frame::after {
+  opacity: 0.8;
+}
+/* Nv. 5: un cometa de luz recorre el borde */
+.holo-card[data-motion='true'][data-level='5'] .holo-frame::after {
+  mix-blend-mode: screen;
+  opacity: 1;
+  background: conic-gradient(from var(--card-angle), transparent 0 78%, rgb(255 243 196 / 0.95) 86%, #fff 88%, transparent 94%);
+  animation: card-border-spin 2.2s linear infinite;
+}
+
+/* ─── Acabado sobre el dibujo (solo en los bordes) ───────────────────────── */
+.card-finish {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  -webkit-mask-image: radial-gradient(ellipse 66% 56% at 50% 42%, transparent 50%, #000 100%);
+  mask-image: radial-gradient(ellipse 66% 56% at 50% 42%, transparent 50%, #000 100%);
+  transition: opacity 0.3s ease-out;
+}
+.holo-card[data-level='3'] .card-finish {
+  mix-blend-mode: soft-light;
+  opacity: 0.5;
+  background: linear-gradient(115deg, transparent 20%, rgb(255 255 255 / 0.9) 45%, transparent 70%);
+  background-size: 250% 250%;
+  background-position: var(--mx) var(--my);
+}
+.holo-card[data-level='4'] .card-finish,
+.holo-card[data-level='5'] .card-finish {
+  mix-blend-mode: soft-light;
+  opacity: 0.4;
+  background: linear-gradient(115deg, hsl(320 100% 65%), hsl(190 100% 60%) 25%, hsl(60 100% 60%) 50%, hsl(275 100% 66%) 75%, hsl(320 100% 65%));
+  background-size: 250% 250%;
+  background-position: var(--mx) var(--my);
+}
+.holo-card[data-active='true'][data-level='3'] .card-finish,
+.holo-card[data-active='true'][data-level='4'] .card-finish,
+.holo-card[data-active='true'][data-level='5'] .card-finish {
+  opacity: 0.65;
+}
+/* Nv. 5: viñeta cálida que da profundidad a la imagen a toda carta */
+.holo-card[data-level='5'] .card-finish::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  mix-blend-mode: multiply;
+  background: radial-gradient(ellipse 75% 65% at 50% 40%, transparent 55%, rgb(120 40 0 / 0.55));
+}
+
+/* ─── Bisel interior ─────────────────────────────────────────────────────── */
+.card-bezel {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.14),
+    inset 0 2px 6px rgb(0 0 0 / 0.55),
+    inset 0 0 20px rgb(0 0 0 / 0.35);
+}
+.holo-card[data-level='3'] .card-bezel {
+  box-shadow:
+    inset 0 0 0 1px rgb(235 242 255 / 0.35),
+    inset 0 2px 6px rgb(0 0 0 / 0.55),
+    inset 0 0 22px color-mix(in srgb, var(--c1) 30%, transparent);
+}
+.holo-card[data-level='4'] .card-bezel {
+  box-shadow:
+    inset 0 0 0 1px rgb(255 216 107 / 0.6),
+    inset 0 2px 6px rgb(0 0 0 / 0.5),
+    inset 0 0 18px rgb(255 200 80 / 0.28);
+}
+.holo-card[data-level='5'] .card-bezel {
+  box-shadow:
+    inset 0 0 0 1.5px rgb(255 216 107 / 0.75),
+    inset 0 0 16px rgb(255 122 24 / 0.35);
+}
+
+/* ─── Aura (Nv. 3+) ──────────────────────────────────────────────────────── */
+.card-aura {
+  --aura: var(--c1);
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--aura) 55%, transparent),
+    color-mix(in srgb, var(--aura) 22%, transparent) 60%,
+    transparent
+  );
+  filter: blur(8px);
+  opacity: 0.7;
+  z-index: -1;
+}
+.holo-card[data-level='4'] .card-aura {
+  --aura: #ffd86b;
+  opacity: 0.85;
+}
+.holo-card[data-level='5'] .card-aura {
+  --aura: #ff7a18;
+  opacity: 1;
+}
+.holo-card[data-motion='true'] .card-aura {
+  animation: card-aura-pulse 2.6s ease-in-out infinite;
+}
+
+/* ─── Adornos (SVG) ──────────────────────────────────────────────────────── */
+.holo-card[data-level='5'] .card-ornaments {
+  filter: drop-shadow(0 0 4px rgb(255 122 24 / 0.8));
+}
+.holo-card[data-motion='true'][data-level='5'] .card-crest {
+  animation: card-crest-glow 2.4s ease-in-out infinite;
+}
+.holo-card[data-motion='true'][data-level='3'] .card-gem {
+  animation: card-gem-glint 3.2s ease-in-out infinite;
+}
+
+/* ─── Sello de nivel (Nv. 3+) ────────────────────────────────────────────── */
+.card-seal {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: max(18px, 9cqw);
+  height: max(18px, 9cqw);
+  clip-path: polygon(50% 0, 93% 25%, 93% 75%, 50% 100%, 7% 75%, 7% 25%);
+  font-family: var(--font-display, inherit);
+  font-weight: 800;
+  font-size: max(10px, 4.6cqw);
+  line-height: 1;
+  color: #10131a;
+  text-shadow: 0 1px 0 rgb(255 255 255 / 0.5);
+  box-shadow: inset 0 0 0 2px rgb(0 0 0 / 0.25);
+}
+.card-seal[data-seal='silver'] {
+  background: linear-gradient(150deg, #f4f7fb, #9aa3b1 45%, #ffffff 60%, #7d8594);
+}
+.card-seal[data-seal='gold'] {
+  background: linear-gradient(150deg, #fff3c4, #e0a526 45%, #ffd86b 60%, #8a5a12);
+}
+.card-seal[data-seal='fire'] {
+  background: linear-gradient(150deg, #fff3c4, #ff9a1f 40%, #ffd86b 58%, #c2410c);
+}
+
+/* ─── Vitrina ────────────────────────────────────────────────────────────
+   En el escaparate la carta se eleva un poco al pasar el ratón; en Nv. 3+
+   el aura se aviva. Sin inclinación brusca. */
+.holo-wrap[data-showcase='true'] {
+  transition: translate 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@media (hover: hover) {
+  .holo-wrap[data-showcase='true']:hover {
+    translate: 0 -5px;
+  }
+  .holo-wrap[data-showcase='true']:hover .card-aura {
+    opacity: 1;
+    filter: blur(10px);
+  }
+}
+
+/* ─── Reacción al tocar (CardTapFx) ──────────────────────────────────────
+   Todo dentro de .tapfx-clip (misma silueta que el interior) y con origen
+   en el punto tocado (--tx/--ty). */
+.tapfx-clip {
+  position: absolute;
+  inset: var(--bw);
+  overflow: hidden;
+  border-radius: 11px;
+}
+.tapfx-flash {
+  background: radial-gradient(circle at var(--tx) var(--ty), rgb(255 255 255 / 0.55), transparent 45%);
+  mix-blend-mode: soft-light;
+  animation: tapfx-fade 0.45s ease-out forwards;
+}
+.tapfx-ripple {
+  left: var(--tx);
+  top: var(--ty);
+  width: 140%;
+  aspect-ratio: 1;
+  margin: -70% 0 0 -70%;
+  border-radius: 9999px;
+  border: 2px solid rgb(235 242 255 / 0.85);
+  box-shadow: 0 0 12px rgb(235 242 255 / 0.5), inset 0 0 12px rgb(235 242 255 / 0.35);
+  animation: tapfx-ripple 0.7s ease-out forwards;
+}
+.tapfx[data-level='4'] .tapfx-ripple {
+  border-color: #ffd86b;
+  box-shadow: 0 0 14px rgb(255 216 107 / 0.6), inset 0 0 14px rgb(255 216 107 / 0.35);
+}
+.tapfx[data-level='5'] .tapfx-ripple {
+  border-color: #ff9a1f;
+  border-width: 3px;
+  box-shadow: 0 0 16px rgb(255 122 24 / 0.7), inset 0 0 16px rgb(255 122 24 / 0.4);
+}
+@keyframes tapfx-ripple {
+  from { opacity: 1; transform: scale(0.05); }
+  to { opacity: 0; transform: scale(1); }
+}
+.tapfx-spark {
+  left: var(--tx);
+  top: var(--ty);
+  width: 7px;
+  height: 7px;
+  margin: -3.5px 0 0 -3.5px;
+  border-radius: 9999px;
+  box-shadow: 0 0 8px currentColor, 0 0 6px rgb(255 255 255 / 0.8);
+  animation: tapfx-spark 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+@keyframes tapfx-spark {
+  from { opacity: 1; transform: translate(0, 0) scale(1); }
+  to { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(0.3); }
+}
+.tapfx-sweep {
+  mix-blend-mode: soft-light;
+  /* Franja estrecha y suave: cruza la carta sin teñir el dibujo entero */
+  background: linear-gradient(115deg, transparent 42%, hsl(320 100% 75% / 0.45) 46%, hsl(190 100% 70% / 0.6) 50%, hsl(60 100% 70% / 0.45) 54%, transparent 58%);
+  background-size: 300% 100%;
+  animation: tapfx-sweep 0.75s ease-out forwards;
+}
+@keyframes tapfx-sweep {
+  from { background-position: 120% 0; opacity: 1; }
+  to { background-position: -60% 0; opacity: 0; }
+}
+.tapfx-burst {
+  background: radial-gradient(circle at var(--tx) var(--ty), rgb(255 243 196 / 0.9), rgb(255 122 24 / 0.5) 28%, transparent 60%);
+  mix-blend-mode: screen;
+  animation: tapfx-burst 0.8s ease-out forwards;
+}
+@keyframes tapfx-burst {
+  0% { opacity: 0; }
+  20% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.tapfx-coin {
+  left: var(--tx);
+  top: var(--ty);
+  text-shadow: 0 0 8px rgb(255 160 40 / 0.9), 0 1px 0 rgb(0 0 0 / 0.6);
+  opacity: 0;
+  animation: tapfx-coin 1.05s ease-out forwards;
+}
+@keyframes tapfx-coin {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.7); }
+  20% { opacity: 1; transform: translate(calc(-50% + var(--cx)), -90%) scale(1.1); }
+  100% { opacity: 0; transform: translate(calc(-50% + var(--cx)), -320%) scale(1); }
+}
+@keyframes tapfx-fade {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+/* ─── Animaciones comunes ────────────────────────────────────────────────── */
+@keyframes card-frame-shift {
+  0% { background-position: 0% 50%; }
+  100% { background-position: 250% 50%; }
+}
+@keyframes card-border-spin {
+  to { --card-angle: 360deg; }
+}
+@keyframes card-aura-pulse {
+  0%, 100% { opacity: 0.55; transform: scale(0.98); }
+  50% { opacity: 1; transform: scale(1.03); }
+}
+@keyframes card-crest-glow {
+  0%, 100% { filter: drop-shadow(0 0 2px rgb(255 160 40 / 0.6)); }
+  50% { filter: drop-shadow(0 0 8px rgb(255 200 80 / 1)); }
+}
+@keyframes card-gem-glint {
+  0%, 70%, 100% { filter: brightness(1); }
+  80% { filter: brightness(1.8) drop-shadow(0 0 3px #fff); }
+}
+
+/* ─── Reducir movimiento: sin giros, barridos ni partículas ──────────────── */
+@media (prefers-reduced-motion: reduce) {
+  .holo-card .holo-frame,
+  .holo-card .holo-frame::after,
+  .card-aura,
+  .card-crest,
+  .card-gem {
+    animation: none !important;
+  }
+  .holo-frame::before {
+    transition: none !important;
+  }
+  .holo-wrap[data-showcase='true'] {
+    transition: none;
+  }
+  .tapfx-spark,
+  .tapfx-sweep,
+  .tapfx-burst,
+  .tapfx-coin,
+  .tapfx-ripple {
+    display: none;
+  }
+}

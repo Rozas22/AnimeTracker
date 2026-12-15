@@ -13,13 +13,23 @@ export interface TelemetryOptions {
   actor?: number;
 }
 
+/** Quita espacios, comillas sobrantes y barras finales (errores típicos al pegar en Vercel). */
+const cleanEnv = (v: string | undefined): string => (v ?? '').trim().replace(/^["']+|["']+$/g, '').trim();
+
 async function send(eventType: TelemetryEvent, options: TelemetryOptions): Promise<void> {
-  const url = process.env.HUB_URL;
-  const key = process.env.HUB_API_KEY;
-  if (!url || !key) return;
+  const url = cleanEnv(process.env.HUB_URL).replace(/\/+$/, '');
+  const key = cleanEnv(process.env.HUB_API_KEY).replace(/\/+$/, '');
+  if (!url || !key) {
+    console.error(`[telemetría] Falta ${!url ? 'HUB_URL' : 'HUB_API_KEY'}: no se envía "${eventType}" al Hub.`);
+    return;
+  }
   try {
-    if (await isExcluded(options.actor)) return;
-    await fetch(`${url.replace(/\/+$/, '')}/api/ingest`, {
+    // La cuenta y el navegador del administrador no cuentan (a propósito)
+    if (await isExcluded(options.actor)) {
+      console.info(`[telemetría] "${eventType}" no enviado: visita del administrador.`);
+      return;
+    }
+    const res = await fetch(`${url}/api/ingest`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-api-key': key },
       body: JSON.stringify({
@@ -32,8 +42,13 @@ async function send(eventType: TelemetryEvent, options: TelemetryOptions): Promi
       signal: AbortSignal.timeout(3000),
       cache: 'no-store',
     });
-  } catch {
-    /* El Hub nunca debe afectar a la app */
+    if (!res.ok) {
+      const detail = (await res.text().catch(() => '')).slice(0, 200);
+      console.error(`[telemetría] El Hub respondió ${res.status} a "${eventType}": ${detail}`);
+    }
+  } catch (e) {
+    // El Hub nunca debe afectar a la app, pero el fallo queda en los logs
+    console.error(`[telemetría] No se pudo enviar "${eventType}" al Hub:`, (e as Error).message);
   }
 }
 

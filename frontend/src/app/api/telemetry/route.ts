@@ -29,22 +29,25 @@ function cleanReferrer(raw: unknown, host: string | null): string | undefined {
   }
 }
 
-export async function POST(req: NextRequest): Promise<NextResponse> {
+export async function POST(request: NextRequest): Promise<Response> {
+  const req = request;
   const host = req.headers.get('host');
   const origin = req.headers.get('origin');
   // Solo desde la propia web
   if (origin && host && new URL(origin).host !== host) return new NextResponse(null, { status: 403 });
 
   try {
-    const text = await req.text();
-    if (text.length > MAX_BODY) return new NextResponse(null, { status: 413 });
-    const body = JSON.parse(text) as { event_type?: unknown; metadata?: Record<string, unknown> };
+    // sendBeacon manda text/plain y fetch application/json: se lee como texto en ambos casos
+    const raw = await request.text();
+    if (raw.length > MAX_BODY) return new NextResponse(null, { status: 413 });
+    const body = JSON.parse(raw) as { event_type?: unknown; metadata?: Record<string, unknown> };
     if (body.event_type !== 'pageview') return new NextResponse(null, { status: 400 });
     const meta = body.metadata ?? {};
     const path = cleanPath(meta.path);
     if (!path) return new NextResponse(null, { status: 400 });
 
-    void trackServerEvent('pageview', {
+    // Se espera al envío (máx. 3 s) para que Vercel no corte la función antes de llegar al Hub
+    await trackServerEvent('pageview', {
       metadata: {
         path,
         referrer: cleanReferrer(meta.referrer, host),
@@ -54,5 +57,5 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   } catch {
     return new NextResponse(null, { status: 400 });
   }
-  return new NextResponse(null, { status: 204 });
+  return new Response(null, { status: 204 });
 }

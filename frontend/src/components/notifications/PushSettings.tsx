@@ -3,9 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { Bell, BellOff, Loader2, Send, Smartphone } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { removePushSubscriptionAction, savePushSubscriptionAction, sendTestPushAction } from '@/lib/notifications/actions';
-
-const VAPID = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? '';
+import { getPushConfigAction, removePushSubscriptionAction, savePushSubscriptionAction, sendTestPushAction } from '@/lib/notifications/actions';
 
 type State = 'loading' | 'unsupported' | 'ios-install' | 'denied' | 'off' | 'on' | 'unconfigured';
 
@@ -28,10 +26,16 @@ export function PushSettings(): React.JSX.Element {
   const [state, setState] = useState<State>('loading');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  /** Clave pública VAPID, pedida al servidor */
+  const [vapid, setVapid] = useState('');
+  const [missing, setMissing] = useState<string[]>([]);
 
   useEffect(() => {
     (async () => {
-      if (!VAPID) return setState('unconfigured');
+      const cfg = await getPushConfigAction().catch(() => ({ publicKey: '', missing: ['servidor'] }));
+      setVapid(cfg.publicKey);
+      setMissing(cfg.missing);
+      if (!cfg.publicKey) return setState('unconfigured');
       const supported = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
       if (!supported) return setState(isIOS() && !isStandalone() ? 'ios-install' : 'unsupported');
       if (Notification.permission === 'denied') return setState('denied');
@@ -56,13 +60,13 @@ export function PushSettings(): React.JSX.Element {
       const current = sub?.options.applicationServerKey;
       if (sub && current) {
         const a = new Uint8Array(current);
-        const b = toUint8(VAPID);
+        const b = toUint8(vapid);
         if (a.length !== b.length || a.some((v, i) => v !== b[i])) {
           await sub.unsubscribe();
           sub = null;
         }
       }
-      sub ??= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: toUint8(VAPID) as BufferSource });
+      sub ??= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: toUint8(vapid) as BufferSource });
       const json = sub.toJSON();
       const res = await savePushSubscriptionAction({ endpoint: sub.endpoint, p256dh: json.keys?.p256dh ?? '', auth: json.keys?.auth ?? '' });
       if (!res.ok) {
@@ -112,7 +116,11 @@ export function PushSettings(): React.JSX.Element {
       </p>
 
       {state === 'loading' && <p className="text-xs text-muted-foreground">Comprobando este dispositivo…</p>}
-      {state === 'unconfigured' && <p className="text-xs text-amber-300">Los avisos push aún no están configurados en el servidor. La campana funciona igualmente.</p>}
+      {state === 'unconfigured' && (
+        <p className="text-xs text-amber-300">
+          Los avisos push aún no están configurados en el servidor{missing.length ? ` (falta ${missing.join(' y ')})` : ''}. La campana funciona igualmente.
+        </p>
+      )}
       {state === 'unsupported' && <p className="text-xs text-amber-300">Este navegador no admite avisos push. Prueba con Chrome, Edge, Firefox o Safari actualizados.</p>}
       {state === 'ios-install' && (
         <div className="flex gap-2.5 rounded-xl bg-white/[0.04] p-3 text-xs text-slate-300">

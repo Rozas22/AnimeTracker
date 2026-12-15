@@ -4,7 +4,7 @@
 // la sesión verificada; el navegador nunca dice quién es.
 import { getVerifiedAniListId } from '@/lib/session-server';
 import { getInbox, markAllRead, removePushSubscription, savePushSubscription, unreadCount } from './server';
-import { pushReady, sendPushToUser } from './push';
+import { pushReady, sendPushToUser, vapidPublicKey } from './push';
 import type { AppNotification } from './types';
 
 export async function getUnreadCountAction(): Promise<number> {
@@ -42,4 +42,18 @@ export async function sendTestPushAction(): Promise<{ ok: boolean; error?: strin
   if (!pushReady()) return { ok: false, error: 'Las notificaciones push no están configuradas en el servidor.' };
   const sent = await sendPushToUser(me, { title: 'KuramaTracker', body: '¡Listo! Así te llegarán los avisos de tus series.', url: '/', tag: 'prueba' }).catch(() => 0);
   return sent > 0 ? { ok: true } : { ok: false, error: 'No ha llegado a ningún dispositivo. Desactiva y vuelve a activar los avisos.' };
+}
+
+/**
+ * Configuración de push para este navegador. Se lee en el servidor en cada
+ * visita, así que no hace falta recompilar para que la clave pública llegue.
+ * missing dice qué variable falta en Vercel (sin enseñar ningún valor).
+ */
+export async function getPushConfigAction(): Promise<{ publicKey: string; missing: string[] }> {
+  const publicKey = vapidPublicKey();
+  const missing: string[] = [];
+  if (!publicKey) missing.push('NEXT_PUBLIC_VAPID_PUBLIC_KEY');
+  if (!process.env.VAPID_PRIVATE_KEY) missing.push('VAPID_PRIVATE_KEY');
+  if (!missing.length && !pushReady()) missing.push('VAPID (las dos claves no forman pareja)');
+  return { publicKey: missing.length ? '' : publicKey, missing };
 }

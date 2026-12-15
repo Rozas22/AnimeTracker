@@ -17,10 +17,17 @@ export interface PushPayload {
 let configured: boolean | null = null;
 
 /** true si hay claves VAPID y se han cargado bien */
+/** Clave pública VAPID leída en el servidor (no depende de la compilación). */
+export function vapidPublicKey(): string {
+  return (process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || process.env.VAPID_PUBLIC_KEY || '').trim().replace(/^["']+|["']+$/g, '');
+}
+
+const vapidPrivateKey = (): string => (process.env.VAPID_PRIVATE_KEY || '').trim().replace(/^["']+|["']+$/g, '');
+
 export function pushReady(): boolean {
   if (configured !== null) return configured;
-  const pub = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
-  const priv = process.env.VAPID_PRIVATE_KEY;
+  const pub = vapidPublicKey();
+  const priv = vapidPrivateKey();
   if (!pub || !priv) return (configured = false);
   try {
     webpush.setVapidDetails(process.env.VAPID_SUBJECT || 'https://www.kuramatracker.com', pub, priv);

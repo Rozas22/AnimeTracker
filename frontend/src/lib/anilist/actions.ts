@@ -275,6 +275,7 @@ export async function getUserAnimeCollectionAction(params: {
             priority
             private
             notes
+            completedAt { year month day }
             updatedAt
             createdAt
             media {
